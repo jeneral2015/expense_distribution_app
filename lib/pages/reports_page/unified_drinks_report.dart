@@ -6,6 +6,7 @@ import '../../utils/excel_export.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
 import '../../core/widgets/column_visibility_button.dart';
+import '../../core/widgets/app_modern_table.dart';
 import '../../services/auth_service.dart';
 import '../../utils/helpers.dart' as helpers;
 
@@ -555,106 +556,114 @@ class _DrinksReportPageState extends State<DrinksReportPage> {
                           ],
                         ),
                       ),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
-                          columnSpacing: 24,
-                          showCheckboxColumn: false,
-                          headingRowColor:
-                              WidgetStateProperty.all(const Color(0xFF1E4C54)),
-                          headingTextStyle: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Cairo',
-                          ),
-                          columns: [
-                            if (!isArchived)
-                              DataColumn(
-                                label: Tooltip(
-                                  message: 'تحديد الكل',
-                                  child: Checkbox(
-                                    value: filteredDrinks.isNotEmpty &&
-                                        selectedDrinkIds.length ==
-                                            filteredDrinks.length,
-                                    activeColor: Colors.green,
-                                    checkColor: Colors.white,
-                                    side: const BorderSide(
-                                        color: Colors.white, width: 2),
-                                    onChanged: (bool? val) {
-                                      setState(() {
-                                        if (val == true) {
-                                          selectedDrinkIds = filteredDrinks
-                                              .map((d) =>
-                                                  d['drink_record_id'] as int)
-                                              .toSet();
-                                        } else {
-                                          selectedDrinkIds.clear();
-                                        }
-                                      });
-                                    },
-                                  ),
+                      AppModernTable(
+                        columns: [
+                          if (!isArchived)
+                            AppTableColumn(
+                              width: 55,
+                              label: Tooltip(
+                                message: 'تحديد الكل',
+                                child: Checkbox(
+                                  value: filteredDrinks.isNotEmpty &&
+                                      selectedDrinkIds.length ==
+                                          filteredDrinks.length,
+                                  activeColor: Colors.teal[800],
+                                  checkColor: Colors.white,
+                                  onChanged: (bool? val) {
+                                    setState(() {
+                                      if (val == true) {
+                                        selectedDrinkIds = filteredDrinks
+                                            .map((d) =>
+                                                d['drink_record_id'] as int)
+                                            .toSet();
+                                      } else {
+                                        selectedDrinkIds.clear();
+                                      }
+                                    });
+                                  },
                                 ),
                               ),
-                            if (_visibleColumns['member'] ?? true)
-                              const DataColumn(label: Text('اسم المشترك')),
-                            if (_visibleColumns['drink_name'] ?? true)
-                              const DataColumn(label: Text('المشروب')),
-                            if (_visibleColumns['quantity'] ?? true)
-                              const DataColumn(label: Text('العدد')),
-                            if (_visibleColumns['date'] ?? true)
-                              const DataColumn(label: Text('التاريخ')),
-                            if (_visibleColumns['cost'] ?? true)
-                              const DataColumn(label: Text('التكلفة')),
-                          ],
-                          rows: filteredDrinks.map((row) {
-                            final recId = row['drink_record_id'] as int;
-                            final isSelected = selectedDrinkIds.contains(recId);
-                            final qty = Formatters.toInt(row['quantity']);
-                            final cost = Formatters.toDouble(row['total_cost']);
+                            ),
+                          if (_visibleColumns['member'] ?? true)
+                            AppTableColumn.text(
+                                text: 'اسم المشترك',
+                                width: 180,
+                                alignment: Alignment.centerRight),
+                          if (_visibleColumns['drink_name'] ?? true)
+                            AppTableColumn.text(text: 'المشروب', width: 130),
+                          if (_visibleColumns['quantity'] ?? true)
+                            AppTableColumn.text(text: 'العدد', width: 85),
+                          if (_visibleColumns['date'] ?? true)
+                            AppTableColumn.text(text: 'التاريخ', width: 110),
+                          if (_visibleColumns['cost'] ?? true)
+                            AppTableColumn.text(text: 'التكلفة', width: 110),
+                        ],
+                        rows: filteredDrinks.map((row) {
+                          final recId = row['drink_record_id'] as int;
+                          final isSelected = selectedDrinkIds.contains(recId);
+                          final qty = Formatters.toInt(row['quantity']);
+                          final cost = Formatters.toDouble(row['total_cost']);
 
-                            return DataRow(
-                              selected: isSelected,
-                              cells: [
-                                if (!isArchived)
-                                  DataCell(
-                                    Checkbox(
-                                      value: isSelected,
-                                      activeColor: Colors.green,
-                                      checkColor: Colors.white,
-                                      onChanged: (sel) {
-                                        setState(() {
-                                          if (sel == true) {
-                                            selectedDrinkIds.add(recId);
-                                          } else {
-                                            selectedDrinkIds.remove(recId);
-                                          }
-                                        });
-                                      },
-                                    ),
+                          return AppTableRow(
+                            isSelectedForDeletion: isSelected,
+                            cells: [
+                              if (!isArchived)
+                                Checkbox(
+                                  value: isSelected,
+                                  activeColor: Colors.red[700],
+                                  checkColor: Colors.white,
+                                  onChanged: (sel) {
+                                    setState(() {
+                                      if (sel == true) {
+                                        selectedDrinkIds.add(recId);
+                                      } else {
+                                        selectedDrinkIds.remove(recId);
+                                      }
+                                    });
+                                  },
+                                ),
+                              if (_visibleColumns['member'] ?? true)
+                                Text(
+                                  _formatMember(row['rank'], row['name']),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontFamily: 'Cairo',
+                                      fontSize: 13),
+                                ),
+                              if (_visibleColumns['drink_name'] ?? true)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.brown.withOpacity(0.1),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
-                                if (_visibleColumns['member'] ?? true)
-                                  DataCell(
-                                    Text(
-                                      _formatMember(row['rank'], row['name']),
-                                      style: textStyle,
-                                    ),
+                                  child: Text(
+                                    row['drink_name']?.toString() ?? '',
+                                    style: TextStyle(
+                                        color: Colors.brown[900],
+                                        fontWeight: FontWeight.w600,
+                                        fontFamily: 'Cairo',
+                                        fontSize: 12),
                                   ),
-                                if (_visibleColumns['drink_name'] ?? true)
-                                  DataCell(Text(
-                                      row['drink_name']?.toString() ?? '',
-                                      style: textStyle)),
-                                if (_visibleColumns['quantity'] ?? true)
-                                  DataCell(Text('$qty', style: textStyle)),
-                                if (_visibleColumns['date'] ?? true)
-                                  DataCell(Text(row['date']?.toString() ?? '',
-                                      style: textStyle)),
-                                if (_visibleColumns['cost'] ?? true)
-                                  DataCell(Text('${cost.toAppString()} ج',
-                                      style: textStyle)),
-                              ],
-                            );
-                          }).toList(),
-                        ),
+                                ),
+                              if (_visibleColumns['quantity'] ?? true)
+                                Text('$qty',
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo', fontSize: 13)),
+                              if (_visibleColumns['date'] ?? true)
+                                Text(row['date']?.toString() ?? '',
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo', fontSize: 13)),
+                              if (_visibleColumns['cost'] ?? true)
+                                Text('${cost.toAppString()} ج',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'Cairo',
+                                        fontSize: 13)),
+                            ],
+                          );
+                        }).toList(),
                       ),
                     ],
                     const SizedBox(height: 20),

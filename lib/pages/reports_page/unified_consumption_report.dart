@@ -7,6 +7,7 @@ import '../../core/constants/app_ranks.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
 import '../../core/widgets/column_visibility_button.dart';
+import '../../core/widgets/app_modern_table.dart';
 
 class ConsumptionReportPage extends StatefulWidget {
   final DatabaseManager db;
@@ -491,137 +492,164 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
                           ],
                         ),
                       ),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
-                          columnSpacing: 18,
-                          border: TableBorder.all(
-                              color: Colors.grey.shade400, width: 1),
-                          headingRowColor:
-                              WidgetStateProperty.all(const Color(0xFF1E4C54)),
-                          headingTextStyle: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Cairo',
-                            fontSize: 13,
-                          ),
-                          columns: [
-                            if (_visibleColumns['index'] ?? true)
-                              const DataColumn(label: Text('المسلسل')),
-                            if (_visibleColumns['rank'] ?? true)
-                              const DataColumn(label: Text('الرتبة')),
-                            if (_visibleColumns['name'] ?? true)
-                              const DataColumn(label: Text('الاسم')),
-                            if (_visibleColumns['meals'] ?? true)
-                              const DataColumn(label: Text('الوجبات')),
-                            if (_visibleColumns['drinks'] ?? true)
-                              const DataColumn(label: Text('المشروبات')),
-                            if (_visibleColumns['misc'] ?? true)
-                              const DataColumn(label: Text('النثريات')),
-                            if (_visibleColumns['consumption'] ?? true)
-                              const DataColumn(label: Text('الاستهلاك')),
-                            if (_visibleColumns['carried_over'] ?? true)
-                              const DataColumn(label: Text('المرحل')),
-                            if (_visibleColumns['total_consumption'] ?? true)
-                              const DataColumn(label: Text('إجمالي الاستهلاك')),
-                            if (_visibleColumns['contribution'] ?? true)
-                              const DataColumn(label: Text('المساهمات')),
-                            if (_visibleColumns['remaining'] ?? true)
-                              const DataColumn(label: Text('المتبقي')),
-                          ],
-                          rows: summaryList.asMap().entries.map((entry) {
-                            final idx = entry.key + 1;
-                            final row = entry.value;
-                            final rem =
-                                Formatters.toDouble(row['remaining_cash']);
-                            final carried =
-                                Formatters.toDouble(row['carried_over']);
-                            final totWithCarried = Formatters.toDouble(
-                                row['total_consumption_with_carried']);
+                      AppModernTable(
+                        columns: [
+                          if (_visibleColumns['index'] ?? true)
+                            AppTableColumn.text(text: 'المسلسل', width: 55),
+                          if (_visibleColumns['rank'] ?? true)
+                            AppTableColumn.text(text: 'الرتبة', width: 100),
+                          if (_visibleColumns['name'] ?? true)
+                            AppTableColumn.text(
+                                text: 'الاسم',
+                                width: 170,
+                                alignment: Alignment.centerRight),
+                          if (_visibleColumns['meals'] ?? true)
+                            AppTableColumn.text(text: 'الوجبات', width: 90),
+                          if (_visibleColumns['drinks'] ?? true)
+                            AppTableColumn.text(text: 'المشروبات', width: 90),
+                          if (_visibleColumns['misc'] ?? true)
+                            AppTableColumn.text(text: 'النثريات', width: 90),
+                          if (_visibleColumns['consumption'] ?? true)
+                            AppTableColumn.text(text: 'الاستهلاك', width: 105),
+                          if (_visibleColumns['carried_over'] ?? true)
+                            AppTableColumn.text(text: 'المرحل', width: 105),
+                          if (_visibleColumns['total_consumption'] ?? true)
+                            AppTableColumn.text(
+                                text: 'إجمالي الاستهلاك', width: 115),
+                          if (_visibleColumns['contribution'] ?? true)
+                            AppTableColumn.text(text: 'المساهمات', width: 105),
+                          if (_visibleColumns['remaining'] ?? true)
+                            AppTableColumn.text(text: 'المتبقي', width: 110),
+                        ],
+                        rows: summaryList.asMap().entries.map((entry) {
+                          final idx = entry.key + 1;
+                          final row = entry.value;
+                          final rem =
+                              Formatters.toDouble(row['remaining_cash']);
+                          final carried =
+                              Formatters.toDouble(row['carried_over']);
+                          final totWithCarried = Formatters.toDouble(
+                              row['total_consumption_with_carried']);
 
-                            return DataRow(
-                              cells: [
-                                if (_visibleColumns['index'] ?? true)
-                                  DataCell(Center(
-                                      child: Text('$idx', style: textStyle))),
-                                if (_visibleColumns['rank'] ?? true)
-                                  DataCell(Text(row['rank']?.toString() ?? '',
-                                      style: textStyle)),
-                                if (_visibleColumns['name'] ?? true)
-                                  DataCell(Text(row['name']?.toString() ?? '',
-                                      style: textStyle)),
-                                if (_visibleColumns['meals'] ?? true)
-                                  DataCell(Text(
-                                      Formatters.toDouble(row['total_meals'])
-                                          .toAppString(),
-                                      style: textStyle)),
-                                if (_visibleColumns['drinks'] ?? true)
-                                  DataCell(Text(
-                                      Formatters.toDouble(row['total_drinks'])
-                                          .toAppString(),
-                                      style: textStyle)),
-                                if (_visibleColumns['misc'] ?? true)
-                                  DataCell(Text(
-                                      Formatters.toDouble(
-                                              row['total_miscellaneous'])
-                                          .toAppString(),
-                                      style: textStyle)),
-                                if (_visibleColumns['consumption'] ?? true)
-                                  DataCell(Text(
-                                    Formatters.toDouble(
-                                            row['total_consumption'])
+                          return AppTableRow(
+                            cells: [
+                              if (_visibleColumns['index'] ?? true)
+                                Text('$idx',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'Cairo',
+                                        fontSize: 13)),
+                              if (_visibleColumns['rank'] ?? true)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE8EFE9),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(row['rank']?.toString() ?? '',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 12,
+                                          fontFamily: 'Cairo')),
+                                ),
+                              if (_visibleColumns['name'] ?? true)
+                                Text(row['name']?.toString() ?? '',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'Cairo',
+                                        fontSize: 13)),
+                              if (_visibleColumns['meals'] ?? true)
+                                Text(
+                                    Formatters.toDouble(row['total_meals'])
                                         .toAppString(),
-                                    style: textStyle.copyWith(
-                                        fontWeight: FontWeight.bold),
-                                  )),
-                                if (_visibleColumns['carried_over'] ?? true)
-                                  DataCell(
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: carried > 0
-                                            ? Colors.orange.shade50
-                                            : null,
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        carried.toAppString(),
-                                        style: textStyle.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          color: carried > 0
-                                              ? Colors.deepOrange.shade900
-                                              : null,
-                                        ),
-                                      ),
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo', fontSize: 13)),
+                              if (_visibleColumns['drinks'] ?? true)
+                                Text(
+                                    Formatters.toDouble(row['total_drinks'])
+                                        .toAppString(),
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo', fontSize: 13)),
+                              if (_visibleColumns['misc'] ?? true)
+                                Text(
+                                    Formatters.toDouble(
+                                            row['total_miscellaneous'])
+                                        .toAppString(),
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo', fontSize: 13)),
+                              if (_visibleColumns['consumption'] ?? true)
+                                Text(
+                                  Formatters.toDouble(
+                                          row['total_consumption'])
+                                      .toAppString(),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontFamily: 'Cairo',
+                                      fontSize: 13),
+                                ),
+                              if (_visibleColumns['carried_over'] ?? true)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: carried > 0
+                                        ? Colors.orange.shade50
+                                        : null,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    carried.toAppString(),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontFamily: 'Cairo',
+                                      fontSize: 13,
+                                      color: carried > 0
+                                          ? Colors.deepOrange.shade900
+                                          : null,
                                     ),
                                   ),
-                                if (_visibleColumns['total_consumption'] ?? true)
-                                  DataCell(Text(
-                                    totWithCarried.toAppString(),
-                                    style: textStyle.copyWith(
-                                        fontWeight: FontWeight.bold),
-                                  )),
-                                if (_visibleColumns['contribution'] ?? true)
-                                  DataCell(Text(
-                                      Formatters.toDouble(
-                                              row['total_contribution'])
-                                          .toAppString(),
-                                      style: textStyle)),
-                                if (_visibleColumns['remaining'] ?? true)
-                                  DataCell(Text(
-                                    rem.toAppString(),
-                                    style: textStyle.copyWith(
+                                ),
+                              if (_visibleColumns['total_consumption'] ?? true)
+                                Text(
+                                  totWithCarried.toAppString(),
+                                  style: const TextStyle(
                                       fontWeight: FontWeight.bold,
+                                      fontFamily: 'Cairo',
+                                      fontSize: 13),
+                                ),
+                              if (_visibleColumns['contribution'] ?? true)
+                                Text(
+                                    Formatters.toDouble(
+                                            row['total_contribution'])
+                                        .toAppString(),
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo', fontSize: 13)),
+                              if (_visibleColumns['remaining'] ?? true)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: rem < 0
+                                        ? Colors.red.shade50
+                                        : Colors.green.shade50,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    rem.toAppString(),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontFamily: 'Cairo',
+                                      fontSize: 13,
                                       color: rem < 0
                                           ? Colors.red[800]
                                           : Colors.green[800],
                                     ),
-                                  )),
-                              ],
-                            );
-                          }).toList(),
-                        ),
+                                  ),
+                                ),
+                            ],
+                          );
+                        }).toList(),
                       ),
                     ],
                     Container(

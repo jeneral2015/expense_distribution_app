@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/snackbar_utils.dart';
 import '../core/widgets/column_visibility_button.dart';
+import '../core/widgets/app_modern_table.dart';
 
 class ShowExpensesPage extends StatefulWidget {
   final DatabaseManager db;
@@ -729,110 +730,142 @@ class _ShowExpensesPageState extends State<ShowExpensesPage> {
                     ],
                   ),
                 ),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    border: TableBorder.all(color: Colors.black, width: 1),
-                    dividerThickness: 1,
-                    decoration: const BoxDecoration(color: Colors.white),
-                    columns: [
-                      DataColumn(
-                        label: Checkbox(
-                          value: _selectedItemsForDeletion.length ==
-                                  _rows.length &&
-                              _rows.isNotEmpty,
-                          onChanged: (value) {
-                            if (value == true) {
-                              setState(() {
-                                _selectedItemsForDeletion = Set.from(_rows
-                                    .map((row) => row['expense_id'] as int));
-                                _selectedRow = null;
-                                _selectedItemId = null;
-                              });
-                            } else {
-                              setState(() {
-                                _selectedItemsForDeletion.clear();
-                              });
-                            }
-                          },
-                        ),
+                AppModernTable(
+                  columns: [
+                    AppTableColumn(
+                      width: 55,
+                      label: Checkbox(
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        value: _selectedItemsForDeletion.length ==
+                                _rows.length &&
+                            _rows.isNotEmpty,
+                        activeColor: Colors.teal[800],
+                        checkColor: Colors.white,
+                        onChanged: (value) {
+                          if (value == true) {
+                            setState(() {
+                              _selectedItemsForDeletion = Set.from(_rows
+                                  .map((row) => row['expense_id'] as int));
+                              _selectedRow = null;
+                              _selectedItemId = null;
+                            });
+                          } else {
+                            setState(() {
+                              _selectedItemsForDeletion.clear();
+                            });
+                          }
+                        },
                       ),
-                      if (_visibleColumns['serial'] ?? true)
-                        const DataColumn(
-                            label: Text('مسلسل', style: TextStyle())),
-                      if (_visibleColumns['item_name'] ?? true)
-                        const DataColumn(
-                            label: Text('اسم الصنف', style: TextStyle())),
-                      if (_visibleColumns['unit'] ?? true)
-                        const DataColumn(
-                            label: Text('الوحدة', style: TextStyle())),
-                      if (_visibleColumns['quantity'] ?? true)
-                        const DataColumn(
-                            label: Text('الكمية', style: TextStyle())),
-                      if (_visibleColumns['price'] ?? true)
-                        const DataColumn(
-                            label: Text('سعر الوحدة', style: TextStyle())),
-                      if (_visibleColumns['total_price'] ?? true)
-                        const DataColumn(
-                            label: Text('السعر الإجمالي', style: TextStyle())),
-                      if (_visibleColumns['consumption'] ?? true)
-                        const DataColumn(
-                            label: Text('الاستهلاك', style: TextStyle())),
-                      if (_visibleColumns['remaining'] ?? true)
-                        const DataColumn(
-                            label: Text('المتبقي', style: TextStyle())),
-                    ],
-                    rows: _rows.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final row = entry.value;
-                      final itemId = row['expense_id'] as int;
-                      final isSelectedForEdit = _selectedItemId == itemId;
-                      final isSelectedForDeletion =
-                          _selectedItemsForDeletion.contains(itemId);
+                    ),
+                    if (_visibleColumns['serial'] ?? true)
+                      AppTableColumn.text(text: 'مسلسل', width: 60),
+                    if (_visibleColumns['item_name'] ?? true)
+                      AppTableColumn.text(
+                          text: 'اسم الصنف',
+                          width: 180,
+                          alignment: Alignment.centerRight),
+                    if (_visibleColumns['unit'] ?? true)
+                      AppTableColumn.text(text: 'الوحدة', width: 85),
+                    if (_visibleColumns['quantity'] ?? true)
+                      AppTableColumn.text(text: 'الكمية', width: 95),
+                    if (_visibleColumns['price'] ?? true)
+                      AppTableColumn.text(text: 'سعر الوحدة', width: 105),
+                    if (_visibleColumns['total_price'] ?? true)
+                      AppTableColumn.text(text: 'السعر الإجمالي', width: 115),
+                    if (_visibleColumns['consumption'] ?? true)
+                      AppTableColumn.text(text: 'الاستهلاك', width: 105),
+                    if (_visibleColumns['remaining'] ?? true)
+                      AppTableColumn.text(text: 'المتبقي', width: 105),
+                  ],
+                  rows: _rows.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final row = entry.value;
+                    final itemId = row['expense_id'] as int;
+                    final isSelectedForEdit = _selectedItemId == itemId;
+                    final isSelectedForDeletion =
+                        _selectedItemsForDeletion.contains(itemId);
 
-                      return DataRow(
-                        color: MaterialStateProperty.resolveWith<Color?>(
-                          (Set<MaterialState> states) {
-                            if (isSelectedForEdit) {
-                              return Colors.yellow;
-                            } else if (isSelectedForDeletion) {
-                              return Colors.red.withOpacity(0.3);
-                            }
-                            return null;
+                    return AppTableRow(
+                      isSelectedForEdit: isSelectedForEdit,
+                      isSelectedForDeletion: isSelectedForDeletion,
+                      onTap: () => _selectRowForEdit(row),
+                      cells: [
+                        Checkbox(
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                          value: isSelectedForDeletion,
+                          activeColor: Colors.red[700],
+                          checkColor: Colors.white,
+                          onChanged: (value) {
+                            _toggleItemForDeletion(itemId);
                           },
                         ),
-                        cells: [
-                          DataCell(
-                            Checkbox(
-                              value: isSelectedForDeletion,
-                              onChanged: (value) {
-                                _toggleItemForDeletion(itemId);
-                              },
+                        if (_visibleColumns['serial'] ?? true)
+                          Text('${index + 1}',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Cairo',
+                                  fontSize: 13)),
+                        if (_visibleColumns['item_name'] ?? true)
+                          Text(row['item_name'] ?? '',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontFamily: 'Cairo',
+                                  fontSize: 13)),
+                        if (_visibleColumns['unit'] ?? true)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.blueGrey.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(row['unit'] ?? '',
+                                style: const TextStyle(
+                                    fontSize: 12, fontFamily: 'Cairo')),
+                          ),
+                        if (_visibleColumns['quantity'] ?? true)
+                          Text(formatNumber(row['quantity']),
+                              style: const TextStyle(
+                                  fontFamily: 'Cairo', fontSize: 13)),
+                        if (_visibleColumns['price'] ?? true)
+                          Text(formatNumber(row['price']),
+                              style: const TextStyle(
+                                  fontFamily: 'Cairo', fontSize: 13)),
+                        if (_visibleColumns['total_price'] ?? true)
+                          Text(formatNumber(row['total_price']),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Cairo',
+                                  fontSize: 13)),
+                        if (_visibleColumns['consumption'] ?? true)
+                          Text(formatNumber(row['consumption']),
+                              style: const TextStyle(
+                                  fontFamily: 'Cairo', fontSize: 13)),
+                        if (_visibleColumns['remaining'] ?? true)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF8E1),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                  color: Colors.amber.shade300, width: 0.8),
+                            ),
+                            child: Text(
+                              formatNumber(row['remaining']),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.amber[900],
+                                fontFamily: 'Cairo',
+                                fontSize: 13,
+                              ),
                             ),
                           ),
-                          if (_visibleColumns['serial'] ?? true)
-                            DataCell(Text((index + 1).toString())),
-                          if (_visibleColumns['item_name'] ?? true)
-                            DataCell(Text(row['item_name'] ?? '')),
-                          if (_visibleColumns['unit'] ?? true)
-                            DataCell(Text(row['unit'] ?? '',
-                                style: const TextStyle(
-                                  color: Colors.black,
-                                ))),
-                          if (_visibleColumns['quantity'] ?? true)
-                            DataCell(Text(formatNumber(row['quantity']))),
-                          if (_visibleColumns['price'] ?? true)
-                            DataCell(Text(formatNumber(row['price']))),
-                          if (_visibleColumns['total_price'] ?? true)
-                            DataCell(Text(formatNumber(row['total_price']))),
-                          if (_visibleColumns['consumption'] ?? true)
-                            DataCell(Text(formatNumber(row['consumption']))),
-                          if (_visibleColumns['remaining'] ?? true)
-                            DataCell(Text(formatNumber(row['remaining']))),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+                      ],
+                    );
+                  }).toList(),
                 ),
                 if (widget.isMiscellaneous && _rows.isNotEmpty) ...[
                   const SizedBox(height: 16),

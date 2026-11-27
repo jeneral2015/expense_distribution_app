@@ -48,3 +48,5 @@ app.*.map.json
 # Dependencies & Firebase cache
 node_modules/
 .firebase/
+coverage/
+

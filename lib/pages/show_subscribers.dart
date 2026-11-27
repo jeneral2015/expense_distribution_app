@@ -9,6 +9,7 @@ import '../core/constants/app_ranks.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/snackbar_utils.dart';
 import '../core/widgets/column_visibility_button.dart';
+import '../core/widgets/app_modern_table.dart';
 
 class ShowSubscribersPage extends StatefulWidget {
   final DatabaseManager db;
@@ -644,96 +645,117 @@ class _ShowSubscribersPageState extends State<ShowSubscribersPage>
                     ],
                   ),
                 ),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    border: TableBorder.all(color: Colors.black, width: 1),
-                    dividerThickness: 1,
-                    decoration: const BoxDecoration(color: Colors.white),
-                    columns: [
-                      DataColumn(
-                        label: Checkbox(
-                          value: _selectedMembersForDeletion.length ==
-                                  _rows.length &&
-                              _rows.isNotEmpty,
-                          onChanged: (value) {
-                            if (value == true) {
-                              setState(() {
-                                _selectedMembersForDeletion = Set.from(_rows
-                                    .map((row) => row['member_id'] as int));
-                                _selectedRow = null;
-                                _selectedMemberId = null;
-                              });
-                            } else {
-                              setState(() {
-                                _selectedMembersForDeletion.clear();
-                              });
-                            }
-                          },
-                        ),
+                AppModernTable(
+                  columns: [
+                    AppTableColumn(
+                      width: 55,
+                      label: Checkbox(
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        value: _selectedMembersForDeletion.length ==
+                                _rows.length &&
+                            _rows.isNotEmpty,
+                        activeColor: Colors.teal[800],
+                        checkColor: Colors.white,
+                        onChanged: (value) {
+                          if (value == true) {
+                            setState(() {
+                              _selectedMembersForDeletion = Set.from(_rows
+                                  .map((row) => row['member_id'] as int));
+                              _selectedRow = null;
+                              _selectedMemberId = null;
+                            });
+                          } else {
+                            setState(() {
+                              _selectedMembersForDeletion.clear();
+                            });
+                          }
+                        },
                       ),
-                      if (_visibleColumns['serial'] ?? true)
-                        const DataColumn(
-                            label: Text('مسلسل', style: TextStyle())),
-                      if (_visibleColumns['rank'] ?? true)
-                        const DataColumn(
-                            label: Text('الرتبة', style: TextStyle())),
-                      if (_visibleColumns['name'] ?? true)
-                        const DataColumn(
-                            label: Text('الاسم', style: TextStyle())),
-                      if (_visibleColumns['contribution'] ?? true)
-                        const DataColumn(
-                            label: Text('مبلغ المساهمة', style: TextStyle())),
-                      if (_visibleColumns['total_due'] ?? true)
-                        const DataColumn(
-                            label: Text('المبلغ المستحق', style: TextStyle())),
-                    ],
-                    rows: _rows.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final row = entry.value;
-                      final memberId = row['member_id'] as int;
-                      final isSelectedForEdit = _selectedMemberId == memberId;
-                      final isSelectedForDeletion =
-                          _selectedMembersForDeletion.contains(memberId);
+                    ),
+                    if (_visibleColumns['serial'] ?? true)
+                      AppTableColumn.text(text: 'مسلسل', width: 60),
+                    if (_visibleColumns['rank'] ?? true)
+                      AppTableColumn.text(text: 'الرتبة', width: 110),
+                    if (_visibleColumns['name'] ?? true)
+                      AppTableColumn.text(
+                          text: 'الاسم',
+                          width: 190,
+                          alignment: Alignment.centerRight),
+                    if (_visibleColumns['contribution'] ?? true)
+                      AppTableColumn.text(text: 'مبلغ المساهمة', width: 130),
+                    if (_visibleColumns['total_due'] ?? true)
+                      AppTableColumn.text(text: 'المبلغ المستحق', width: 130),
+                  ],
+                  rows: _rows.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final row = entry.value;
+                    final memberId = row['member_id'] as int;
+                    final isSelectedForEdit = _selectedMemberId == memberId;
+                    final isSelectedForDeletion =
+                        _selectedMembersForDeletion.contains(memberId);
 
-                      return DataRow(
-                        color: MaterialStateProperty.resolveWith<Color?>(
-                          (Set<MaterialState> states) {
-                            if (isSelectedForEdit) {
-                              return Colors.yellow;
-                            } else if (isSelectedForDeletion) {
-                              return Colors.red.withOpacity(0.3);
-                            }
-                            return null;
+                    return AppTableRow(
+                      isSelectedForEdit: isSelectedForEdit,
+                      isSelectedForDeletion: isSelectedForDeletion,
+                      onTap: () => _selectRowForEdit(row),
+                      cells: [
+                        Checkbox(
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                          value: isSelectedForDeletion,
+                          activeColor: Colors.red[700],
+                          checkColor: Colors.white,
+                          onChanged: (value) {
+                            _toggleMemberForDeletion(memberId);
                           },
                         ),
-                        cells: [
-                          DataCell(
-                            Checkbox(
-                              value: isSelectedForDeletion,
-                              onChanged: (value) {
-                                _toggleMemberForDeletion(memberId);
-                              },
+                        if (_visibleColumns['serial'] ?? true)
+                          Text('${index + 1}',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Cairo',
+                                  fontSize: 13)),
+                        if (_visibleColumns['rank'] ?? true)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE8EFE9),
+                              borderRadius: BorderRadius.circular(6),
                             ),
+                            child: Text(row['rank']?.toString() ?? '',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12,
+                                    fontFamily: 'Cairo')),
                           ),
-                          if (_visibleColumns['serial'] ?? true)
-                            DataCell(Text((index + 1).toString())),
-                          if (_visibleColumns['rank'] ?? true)
-                            DataCell(Text(row['rank']?.toString() ?? '')),
-                          if (_visibleColumns['name'] ?? true)
-                            DataCell(Text(row['name']?.toString() ?? '')),
-                          if (_visibleColumns['contribution'] ?? true)
-                            DataCell(Text(Formatters.toAppString(
-                                row['contribution'],
-                                decimals: 0))),
-                          if (_visibleColumns['total_due'] ?? true)
-                            DataCell(Text(Formatters.toAppString(
-                                row['total_due'],
-                                decimals: 2))),
-                        ],
-                      );
-                    }).toList(),
-                  ),
+                        if (_visibleColumns['name'] ?? true)
+                          Text(row['name']?.toString() ?? '',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Cairo',
+                                  fontSize: 13)),
+                        if (_visibleColumns['contribution'] ?? true)
+                          Text(
+                              Formatters.toAppString(row['contribution'],
+                                  decimals: 0),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.teal[900],
+                                  fontFamily: 'Cairo',
+                                  fontSize: 13)),
+                        if (_visibleColumns['total_due'] ?? true)
+                          Text(
+                              Formatters.toAppString(row['total_due'],
+                                  decimals: 2),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Cairo',
+                                  fontSize: 13)),
+                      ],
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 10),
                 Row(

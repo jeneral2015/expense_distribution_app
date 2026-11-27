@@ -8,6 +8,7 @@ import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
 import '../../core/widgets/meal_details_dialog.dart';
 import '../../core/widgets/column_visibility_button.dart';
+import '../../core/widgets/app_modern_table.dart';
 import '../../services/auth_service.dart';
 import '../../utils/helpers.dart' as helpers;
 
@@ -606,160 +607,141 @@ class _MemberConsumptionReportPageState
                             ],
                           ),
                         ),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: DataTable(
-                            columnSpacing: 24,
-                            showCheckboxColumn: false,
-                            headingRowColor: WidgetStateProperty.all(
-                                const Color(0xFF1E4C54)),
-                            headingTextStyle: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontFamily: 'Cairo',
-                            ),
-                            columns: [
-                              if (!isArchived)
-                                DataColumn(
-                                  label: Tooltip(
-                                    message: 'تحديد الكل',
-                                    child: Checkbox(
-                                      value: filteredConsumption.isNotEmpty &&
-                                          selectedRecordIndices.length ==
-                                              filteredConsumption.length,
-                                      activeColor: Colors.green,
-                                      checkColor: Colors.white,
-                                      side: const BorderSide(
-                                          color: Colors.white, width: 2),
-                                      onChanged: (bool? val) {
-                                        setState(() {
-                                          if (val == true) {
-                                            selectedRecordIndices = Set.from(
-                                                List.generate(
-                                                    filteredConsumption.length,
-                                                    (i) => i));
-                                          } else {
-                                            selectedRecordIndices.clear();
-                                          }
-                                        });
-                                      },
-                                    ),
+                        AppModernTable(
+                          columns: [
+                            if (!isArchived)
+                              AppTableColumn(
+                                width: 55,
+                                label: Tooltip(
+                                  message: 'تحديد الكل',
+                                  child: Checkbox(
+                                    value: filteredConsumption.isNotEmpty &&
+                                        selectedRecordIndices.length ==
+                                            filteredConsumption.length,
+                                    activeColor: Colors.teal[800],
+                                    checkColor: Colors.white,
+                                    onChanged: (bool? val) {
+                                      setState(() {
+                                        if (val == true) {
+                                          selectedRecordIndices = Set.from(
+                                              List.generate(
+                                                  filteredConsumption.length,
+                                                  (i) => i));
+                                        } else {
+                                          selectedRecordIndices.clear();
+                                        }
+                                      });
+                                    },
                                   ),
                                 ),
-                              if (_visibleColumns['item'] ?? true)
-                                const DataColumn(label: Text('البند / الوجبة')),
-                              if (_visibleColumns['cost'] ?? true)
-                                const DataColumn(label: Text('التكلفة')),
-                              if (_visibleColumns['date'] ?? true)
-                                const DataColumn(label: Text('التاريخ')),
-                              if (_visibleColumns['details'] ?? true)
-                                const DataColumn(label: Text('التفاصيل')),
-                            ],
-                            rows: filteredConsumption
-                                .asMap()
-                                .entries
-                                .map((entry) {
-                              final idx = entry.key;
-                              final row = entry.value;
-                              final isSelected =
-                                  selectedRecordIndices.contains(idx);
-                              final isMeal = row['record_type'] == 'meal';
-                              final cost = Formatters.toDouble(row['cost']);
+                              ),
+                            if (_visibleColumns['item'] ?? true)
+                              AppTableColumn.text(
+                                  text: 'البند / الوجبة',
+                                  width: 200,
+                                  alignment: Alignment.centerRight),
+                            if (_visibleColumns['cost'] ?? true)
+                              AppTableColumn.text(text: 'التكلفة', width: 110),
+                            if (_visibleColumns['date'] ?? true)
+                              AppTableColumn.text(text: 'التاريخ', width: 120),
+                            if (_visibleColumns['details'] ?? true)
+                              AppTableColumn.text(text: 'التفاصيل', width: 125),
+                          ],
+                          rows: filteredConsumption
+                              .asMap()
+                              .entries
+                              .map((entry) {
+                            final idx = entry.key;
+                            final row = entry.value;
+                            final isSelected =
+                                selectedRecordIndices.contains(idx);
+                            final isMeal = row['record_type'] == 'meal';
+                            final cost = Formatters.toDouble(row['cost']);
 
-                              return DataRow(
-                                selected: isSelected,
-                                cells: [
-                                  if (!isArchived)
-                                    DataCell(
-                                      Checkbox(
-                                        value: isSelected,
-                                        activeColor: Colors.green,
-                                        checkColor: Colors.white,
-                                        onChanged: (sel) {
-                                          setState(() {
-                                            if (sel == true) {
-                                              selectedRecordIndices.add(idx);
-                                            } else {
-                                              selectedRecordIndices.remove(idx);
-                                            }
-                                          });
-                                        },
-                                      ),
-                                    ),
-                                  if (_visibleColumns['item'] ?? true)
-                                    DataCell(
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (isMeal)
-                                            const Icon(Icons.restaurant,
-                                                size: 16, color: Colors.orange),
-                                          if (row['record_type'] == 'drink')
-                                            const Icon(Icons.coffee,
-                                                size: 16, color: Colors.brown),
-                                          if (row['record_type'] == 'misc')
-                                            const Icon(Icons.category,
-                                                size: 16, color: Colors.teal),
-                                          const SizedBox(width: 6),
-                                          Text(row['item']?.toString() ?? '',
-                                              style: textStyle),
-                                        ],
-                                      ),
-                                      onTap: isMeal
-                                          ? () => _showMealDetails(row)
-                                          : null,
-                                    ),
-                                  if (_visibleColumns['cost'] ?? true)
-                                    DataCell(
-                                      Text('${cost.toAppString()} ج',
-                                          style: textStyle),
-                                      onTap: isMeal
-                                          ? () => _showMealDetails(row)
-                                          : null,
-                                    ),
-                                  if (_visibleColumns['date'] ?? true)
-                                    DataCell(
-                                      Text(row['date']?.toString() ?? '',
-                                          style: textStyle),
-                                      onTap: isMeal
-                                          ? () => _showMealDetails(row)
-                                          : null,
-                                    ),
-                                  if (_visibleColumns['details'] ?? true)
-                                    DataCell(
-                                      isMeal
-                                          ? ElevatedButton.icon(
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor:
-                                                    Colors.orange.shade50,
-                                                foregroundColor:
-                                                    Colors.orange.shade900,
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 8,
-                                                        vertical: 2),
-                                                elevation: 0,
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  side: BorderSide(
-                                                      color:
-                                                          Colors.orange.shade300),
-                                                ),
-                                              ),
-                                              icon: const Icon(Icons.receipt_long,
-                                                  size: 14),
-                                              label: const Text('المكونات',
-                                                  style: TextStyle(fontSize: 11)),
-                                              onPressed: () =>
-                                                  _showMealDetails(row),
-                                            )
-                                          : const SizedBox.shrink(),
-                                    ),
-                                ],
-                              );
-                            }).toList(),
-                          ),
+                            return AppTableRow(
+                              isSelectedForDeletion: isSelected,
+                              onTap: isMeal
+                                  ? () => _showMealDetails(row)
+                                  : null,
+                              cells: [
+                                if (!isArchived)
+                                  Checkbox(
+                                    value: isSelected,
+                                    activeColor: Colors.red[700],
+                                    checkColor: Colors.white,
+                                    onChanged: (sel) {
+                                      setState(() {
+                                        if (sel == true) {
+                                          selectedRecordIndices.add(idx);
+                                        } else {
+                                          selectedRecordIndices.remove(idx);
+                                        }
+                                      });
+                                    },
+                                  ),
+                                if (_visibleColumns['item'] ?? true)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isMeal)
+                                        const Icon(Icons.restaurant,
+                                            size: 16, color: Colors.orange),
+                                      if (row['record_type'] == 'drink')
+                                        const Icon(Icons.coffee,
+                                            size: 16, color: Colors.brown),
+                                      if (row['record_type'] == 'misc')
+                                        const Icon(Icons.category,
+                                            size: 16, color: Colors.teal),
+                                      const SizedBox(width: 6),
+                                      Text(row['item']?.toString() ?? '',
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontFamily: 'Cairo',
+                                              fontSize: 13)),
+                                    ],
+                                  ),
+                                if (_visibleColumns['cost'] ?? true)
+                                  Text('${cost.toAppString()} ج',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontFamily: 'Cairo',
+                                          fontSize: 13)),
+                                if (_visibleColumns['date'] ?? true)
+                                  Text(row['date']?.toString() ?? '',
+                                      style: const TextStyle(
+                                          fontFamily: 'Cairo', fontSize: 13)),
+                                if (_visibleColumns['details'] ?? true)
+                                  isMeal
+                                      ? ElevatedButton.icon(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                Colors.orange.shade50,
+                                            foregroundColor:
+                                                Colors.orange.shade900,
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 2),
+                                            elevation: 0,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              side: BorderSide(
+                                                  color:
+                                                      Colors.orange.shade300),
+                                            ),
+                                          ),
+                                          icon: const Icon(Icons.receipt_long,
+                                              size: 14),
+                                          label: const Text('المكونات',
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontFamily: 'Cairo')),
+                                          onPressed: () =>
+                                              _showMealDetails(row),
+                                        )
+                                      : const SizedBox.shrink(),
+                              ],
+                            );
+                          }).toList(),
                         ),
                       ],
                       const SizedBox(height: 20),

@@ -6,6 +6,7 @@ import '../../utils/excel_export.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
 import '../../core/widgets/column_visibility_button.dart';
+import '../../core/widgets/app_modern_table.dart';
 
 class ExpensesReportPage extends StatefulWidget {
   final DatabaseManager db;
@@ -423,59 +424,60 @@ class _ExpensesReportPageState extends State<ExpensesReportPage> {
                           ],
                         ),
                       ),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
-                          columnSpacing: 24,
-                          headingRowColor:
-                              WidgetStateProperty.all(const Color(0xFF1E4C54)),
-                          headingTextStyle: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Cairo',
-                          ),
-                          columns: [
-                            if (_visibleColumns['item_name'] ?? true)
-                              const DataColumn(label: Text('اسم الصنف')),
-                            if (_visibleColumns['quantity'] ?? true)
-                              const DataColumn(label: Text('الكمية')),
-                            if (_visibleColumns['price'] ?? true)
-                              const DataColumn(label: Text('سعر الوحدة')),
-                            if (_visibleColumns['total_price'] ?? true)
-                              const DataColumn(label: Text('السعر الكامل')),
-                            if (_visibleColumns['consumption'] ?? true)
-                              const DataColumn(label: Text('الاستهلاك')),
-                          ],
-                          rows: filteredExpenses.map((row) {
-                            final qty = Formatters.toDouble(row['quantity']);
-                            final price = Formatters.toDouble(row['price']);
-                            final totalPrice =
-                                Formatters.toDouble(row['total_price']);
-                            final consumption =
-                                Formatters.toDouble(row['consumption']);
+                      AppModernTable(
+                        columns: [
+                          if (_visibleColumns['item_name'] ?? true)
+                            AppTableColumn.text(
+                                text: 'اسم الصنف',
+                                width: 190,
+                                alignment: Alignment.centerRight),
+                          if (_visibleColumns['quantity'] ?? true)
+                            AppTableColumn.text(text: 'الكمية', width: 100),
+                          if (_visibleColumns['price'] ?? true)
+                            AppTableColumn.text(text: 'سعر الوحدة', width: 110),
+                          if (_visibleColumns['total_price'] ?? true)
+                            AppTableColumn.text(
+                                text: 'السعر الكامل', width: 120),
+                          if (_visibleColumns['consumption'] ?? true)
+                            AppTableColumn.text(text: 'الاستهلاك', width: 110),
+                        ],
+                        rows: filteredExpenses.map((row) {
+                          final qty = Formatters.toDouble(row['quantity']);
+                          final price = Formatters.toDouble(row['price']);
+                          final totalPrice =
+                              Formatters.toDouble(row['total_price']);
+                          final consumption =
+                              Formatters.toDouble(row['consumption']);
 
-                            return DataRow(
-                              cells: [
-                                if (_visibleColumns['item_name'] ?? true)
-                                  DataCell(Text(
-                                      row['item_name']?.toString() ?? '',
-                                      style: textStyle)),
-                                if (_visibleColumns['quantity'] ?? true)
-                                  DataCell(
-                                      Text(qty.toAppString(), style: textStyle)),
-                                if (_visibleColumns['price'] ?? true)
-                                  DataCell(Text(price.toAppString(),
-                                      style: textStyle)),
-                                if (_visibleColumns['total_price'] ?? true)
-                                  DataCell(Text(totalPrice.toAppString(),
-                                      style: textStyle)),
-                                if (_visibleColumns['consumption'] ?? true)
-                                  DataCell(Text(consumption.toAppString(),
-                                      style: textStyle)),
-                              ],
-                            );
-                          }).toList(),
-                        ),
+                          return AppTableRow(
+                            cells: [
+                              if (_visibleColumns['item_name'] ?? true)
+                                Text(row['item_name']?.toString() ?? '',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontFamily: 'Cairo',
+                                        fontSize: 13)),
+                              if (_visibleColumns['quantity'] ?? true)
+                                Text(qty.toAppString(),
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo', fontSize: 13)),
+                              if (_visibleColumns['price'] ?? true)
+                                Text(price.toAppString(),
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo', fontSize: 13)),
+                              if (_visibleColumns['total_price'] ?? true)
+                                Text(totalPrice.toAppString(),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'Cairo',
+                                        fontSize: 13)),
+                              if (_visibleColumns['consumption'] ?? true)
+                                Text(consumption.toAppString(),
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo', fontSize: 13)),
+                            ],
+                          );
+                        }).toList(),
                       ),
                     ],
                     const SizedBox(height: 24),

@@ -1,6 +1,6 @@
 name: expense_distribution_app
 description: A Flutter application for expense distribution.
-version: 2.3.0+4
+version: 2.3.1+5
 environment:
   sdk: ">=3.0.0 <4.0.0"
 

@@ -5,6 +5,7 @@ import '../../utils/excel_export.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
 import '../../core/widgets/column_visibility_button.dart';
+import '../../core/widgets/app_modern_table.dart';
 
 class InvoiceDetailsPage extends StatefulWidget {
   final DatabaseManager db;
@@ -423,19 +424,19 @@ class _InvoiceDetailsPageState extends State<InvoiceDetailsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Expanded(
-                child: Text(
-                  invoiceNumber,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Cairo',
-                  ),
-                  overflow: TextOverflow.ellipsis,
+              Text(
+                invoiceNumber,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Cairo',
                 ),
               ),
               Container(
@@ -464,20 +465,32 @@ class _InvoiceDetailsPageState extends State<InvoiceDetailsPage> {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 16,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Icon(Icons.access_time_rounded, size: 16, color: Colors.amberAccent),
-              const SizedBox(width: 6),
-              Text(
-                'تاريخ ووقت التحرير: $createdAt',
-                style: const TextStyle(color: Colors.white70, fontSize: 13, fontFamily: 'Cairo'),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.access_time_rounded, size: 16, color: Colors.amberAccent),
+                  const SizedBox(width: 6),
+                  Text(
+                    'تاريخ ووقت التحرير: $createdAt',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13, fontFamily: 'Cairo'),
+                  ),
+                ],
               ),
-              const SizedBox(width: 20),
-              const Icon(Icons.inventory_2_outlined, size: 16, color: Colors.lightBlueAccent),
-              const SizedBox(width: 6),
-              Text(
-                'عدد الأصناف: $itemsCount',
-                style: const TextStyle(color: Colors.white70, fontSize: 13, fontFamily: 'Cairo'),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.inventory_2_outlined, size: 16, color: Colors.lightBlueAccent),
+                  const SizedBox(width: 6),
+                  Text(
+                    'عدد الأصناف: $itemsCount',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13, fontFamily: 'Cairo'),
+                  ),
+                ],
               ),
             ],
           ),
@@ -554,104 +567,123 @@ class _InvoiceDetailsPageState extends State<InvoiceDetailsPage> {
   }
 
   Widget _buildItemsTable() {
-    return SingleChildScrollView(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
-      scrollDirection: Axis.vertical,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-          ),
-          child: DataTable(
-            headingRowColor: WidgetStateProperty.all(const Color(0xFF1E4C54).withValues(alpha: 0.85)),
-            headingTextStyle: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
-              fontFamily: 'Cairo',
-            ),
-            dataTextStyle: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontFamily: 'Cairo',
-            ),
-            horizontalMargin: 14,
-            columnSpacing: 18,
-            columns: [
-              if (_visibleColumns['serial'] ?? true) const DataColumn(label: Text('مسلسل')),
-              if (_visibleColumns['item_name'] ?? true) const DataColumn(label: Text('اسم الصنف')),
-              if (_visibleColumns['unit'] ?? true) const DataColumn(label: Text('الوحدة')),
-              if (_visibleColumns['quantity'] ?? true) const DataColumn(label: Text('الكمية')),
-              if (_visibleColumns['unit_price'] ?? true) const DataColumn(label: Text('سعر الوحدة')),
-              if (_visibleColumns['total_price'] ?? true) const DataColumn(label: Text('الإجمالي')),
-              if (_visibleColumns['category'] ?? true) const DataColumn(label: Text('التصنيف')),
-              if (_visibleColumns['created_at'] ?? true) const DataColumn(label: Text('وقت الإدخال')),
-              if (_visibleColumns['actions'] ?? true) const DataColumn(label: Text('الإجراءات')),
-            ],
-            rows: _filteredItems.asMap().entries.map((entry) {
-              final idx = entry.key + 1;
-              final it = entry.value;
-              final qty = Formatters.toDouble(it['quantity']);
-              final unitPrice = Formatters.toDouble(it['unit_price']);
-              final total = Formatters.toDouble(it['total_price']);
-              final category = _getCategoryName(it);
-              final categoryColor = _getCategoryColor(it);
-              final createdAt = (it['created_at'] ?? '').toString();
+      child: AppModernTable(
+        margin: EdgeInsets.zero,
+        columns: [
+          if (_visibleColumns['serial'] ?? true)
+            AppTableColumn.text(text: 'مسلسل', width: 55),
+          if (_visibleColumns['item_name'] ?? true)
+            AppTableColumn.text(
+                text: 'اسم الصنف',
+                width: 180,
+                alignment: Alignment.centerRight),
+          if (_visibleColumns['unit'] ?? true)
+            AppTableColumn.text(text: 'الوحدة', width: 80),
+          if (_visibleColumns['quantity'] ?? true)
+            AppTableColumn.text(text: 'الكمية', width: 90),
+          if (_visibleColumns['unit_price'] ?? true)
+            AppTableColumn.text(text: 'سعر الوحدة', width: 100),
+          if (_visibleColumns['total_price'] ?? true)
+            AppTableColumn.text(text: 'الإجمالي', width: 115),
+          if (_visibleColumns['category'] ?? true)
+            AppTableColumn.text(text: 'التصنيف', width: 110),
+          if (_visibleColumns['created_at'] ?? true)
+            AppTableColumn.text(text: 'وقت الإدخال', width: 130),
+          if (_visibleColumns['actions'] ?? true)
+            AppTableColumn.text(text: 'الإجراءات', width: 90),
+        ],
+        rows: _filteredItems.asMap().entries.map((entry) {
+          final idx = entry.key + 1;
+          final it = entry.value;
+          final qty = Formatters.toDouble(it['quantity']);
+          final unitPrice = Formatters.toDouble(it['unit_price']);
+          final total = Formatters.toDouble(it['total_price']);
+          final category = _getCategoryName(it);
+          final categoryColor = _getCategoryColor(it);
+          final createdAt = (it['created_at'] ?? '').toString();
 
-              return DataRow(
-                cells: [
-                  if (_visibleColumns['serial'] ?? true) DataCell(Text('$idx')),
-                  if (_visibleColumns['item_name'] ?? true)
-                    DataCell(Text(
-                      it['item_name'] ?? '',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    )),
-                  if (_visibleColumns['unit'] ?? true) DataCell(Text(it['unit'] ?? '-')),
-                  if (_visibleColumns['quantity'] ?? true) DataCell(Text(Formatters.toAppString(qty))),
-                  if (_visibleColumns['unit_price'] ?? true) DataCell(Text(Formatters.toAppString(unitPrice))),
-                  if (_visibleColumns['total_price'] ?? true)
-                    DataCell(Text(
-                      '${Formatters.toAppString(total)} ج.م',
-                      style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold),
-                    )),
-                  if (_visibleColumns['category'] ?? true)
-                    DataCell(
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: categoryColor.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: categoryColor.withValues(alpha: 0.5)),
-                        ),
-                        child: Text(
-                          category,
-                          style: TextStyle(color: categoryColor, fontSize: 11, fontWeight: FontWeight.bold),
-                        ),
+          return AppTableRow(
+            cells: [
+              if (_visibleColumns['serial'] ?? true)
+                Text('$idx',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Cairo',
+                        fontSize: 13)),
+              if (_visibleColumns['item_name'] ?? true)
+                Text(
+                  it['item_name'] ?? '',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Cairo',
+                      fontSize: 13),
+                ),
+              if (_visibleColumns['unit'] ?? true)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.blueGrey.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(it['unit'] ?? '-',
+                      style: const TextStyle(fontSize: 12, fontFamily: 'Cairo')),
+                ),
+              if (_visibleColumns['quantity'] ?? true)
+                Text(Formatters.toAppString(qty),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+              if (_visibleColumns['unit_price'] ?? true)
+                Text(Formatters.toAppString(unitPrice),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+              if (_visibleColumns['total_price'] ?? true)
+                Text(
+                  '${Formatters.toAppString(total)} ج.م',
+                  style: TextStyle(
+                      color: Colors.teal[800],
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Cairo',
+                      fontSize: 13),
+                ),
+              if (_visibleColumns['category'] ?? true)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: categoryColor.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                        color: categoryColor.withOpacity(0.4)),
+                  ),
+                  child: Text(
+                    category,
+                    style: TextStyle(
+                        color: categoryColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Cairo'),
+                  ),
+                ),
+              if (_visibleColumns['created_at'] ?? true)
+                Text(
+                  createdAt,
+                  style: const TextStyle(fontSize: 12, fontFamily: 'Cairo'),
+                ),
+              if (_visibleColumns['actions'] ?? true)
+                widget.isArchived
+                    ? const Text('-')
+                    : IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: const Icon(Icons.drive_file_move_outlined,
+                            color: Colors.orange, size: 20),
+                        tooltip: 'نقل إلى فاتورة أخرى',
+                        onPressed: () => _showMoveItemDialog(it),
                       ),
-                    ),
-                  if (_visibleColumns['created_at'] ?? true)
-                    DataCell(Text(
-                      createdAt,
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
-                    )),
-                  if (_visibleColumns['actions'] ?? true)
-                    DataCell(
-                      widget.isArchived
-                          ? const Text('-')
-                          : IconButton(
-                              icon: const Icon(Icons.drive_file_move_outlined, color: Colors.amberAccent, size: 20),
-                              tooltip: 'نقل إلى فاتورة أخرى',
-                              onPressed: () => _showMoveItemDialog(it),
-                            ),
-                    ),
-                ],
-              );
-            }).toList(),
-          ),
-        ),
+            ],
+          );
+        }).toList(),
       ),
     );
   }

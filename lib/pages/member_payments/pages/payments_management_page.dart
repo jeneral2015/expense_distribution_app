@@ -7,6 +7,7 @@ import '../../../../utils/database.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/snackbar_utils.dart';
 import '../../../../core/widgets/column_visibility_button.dart';
+import '../../../../core/widgets/app_modern_table.dart';
 import '../data/payment_database_service.dart';
 import '../models/member_payment_record.dart';
 import '../models/mess_financial_balance.dart';
@@ -516,223 +517,214 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
             ],
           ),
         ),
-        Center(
-          child: Card(
-            elevation: 2,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            clipBehavior: Clip.antiAlias,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                headingRowColor: WidgetStateProperty.all(const Color(0xFF1E4C54)),
-                headingTextStyle: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Cairo',
-                  fontSize: 13,
-                ),
-                columnSpacing: 16,
-                horizontalMargin: 16,
-                columns: [
-                  if (_visibleColumns['serial'] ?? true)
-                    const DataColumn(label: Text('م')),
-                  if (_visibleColumns['rank'] ?? true)
-                    const DataColumn(label: Text('الرتبة')),
-                  if (_visibleColumns['name'] ?? true)
-                    const DataColumn(label: Text('الاسم')),
-                  if (_visibleColumns['consumption'] ?? true)
-                    const DataColumn(label: Text('استهلاك الشهر')),
-                  if (_visibleColumns['carried_over'] ?? true)
-                    const DataColumn(label: Text('المرحل')),
-                  if (_visibleColumns['total_due'] ?? true)
-                    const DataColumn(label: Text('إجمالي المطلوب')),
-                  if (_visibleColumns['paid'] ?? true)
-                    const DataColumn(label: Text('المسدد هذا الشهر')),
-                  if (_visibleColumns['actions'] ?? true)
-                    const DataColumn(label: Text('إجراءات السداد')),
-                ],
-                rows: list.asMap().entries.map((entry) {
-                  final idx = entry.key + 1;
-                  final m = entry.value;
-                  final isHighlighted = _highlightedMemberId == m.memberId;
+        AppModernTable(
+          columns: [
+            if (_visibleColumns['serial'] ?? true)
+              AppTableColumn.text(text: 'م', width: 50),
+            if (_visibleColumns['rank'] ?? true)
+              AppTableColumn.text(text: 'الرتبة', width: 100),
+            if (_visibleColumns['name'] ?? true)
+              AppTableColumn.text(
+                  text: 'الاسم',
+                  width: 180,
+                  alignment: Alignment.centerRight),
+            if (_visibleColumns['consumption'] ?? true)
+              AppTableColumn.text(text: 'استهلاك الشهر', width: 110),
+            if (_visibleColumns['carried_over'] ?? true)
+              AppTableColumn.text(text: 'المرحل', width: 110),
+            if (_visibleColumns['total_due'] ?? true)
+              AppTableColumn.text(text: 'إجمالي المطلوب', width: 115),
+            if (_visibleColumns['paid'] ?? true)
+              AppTableColumn.text(text: 'المسدد هذا الشهر', width: 110),
+            if (_visibleColumns['actions'] ?? true)
+              AppTableColumn.text(text: 'إجراءات السداد', width: 320),
+          ],
+          rows: list.asMap().entries.map((entry) {
+            final idx = entry.key + 1;
+            final m = entry.value;
+            final isHighlighted = _highlightedMemberId == m.memberId;
 
-                  return DataRow(
-                    color: WidgetStateProperty.resolveWith<Color?>((states) {
-                      if (isHighlighted) {
-                        return Colors.teal.shade100.withValues(alpha: 0.8);
-                      }
-                      if (m.carriedOver > 0.01) {
-                        return Colors.orange.shade50.withValues(alpha: 0.3);
-                      }
-                      return null;
-                    }),
-                    cells: [
-                      if (_visibleColumns['serial'] ?? true)
-                        DataCell(Center(child: Text('$idx', style: textStyle))),
-                      if (_visibleColumns['rank'] ?? true)
-                        DataCell(Text(m.rank, style: textStyle)),
-                      if (_visibleColumns['name'] ?? true)
-                        DataCell(Text(m.name,
-                            style: textStyle.copyWith(fontWeight: FontWeight.bold))),
-                      if (_visibleColumns['consumption'] ?? true)
-                        DataCell(Text(m.currentConsumption.toAppString(),
-                            style: textStyle)),
-                      if (_visibleColumns['carried_over'] ?? true)
-                        DataCell(
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 350),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: isHighlighted
-                                  ? Colors.teal.shade200
-                                  : (m.carriedOver > 0
-                                      ? Colors.orange.shade100
-                                      : Colors.green.shade50),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              m.carriedOver.toAppString(),
-                              style: textStyle.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: isHighlighted
-                                    ? Colors.teal.shade900
-                                    : (m.carriedOver > 0
-                                        ? Colors.deepOrange.shade900
-                                        : Colors.green.shade800),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (_visibleColumns['total_due'] ?? true)
-                        DataCell(
-                          AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 350),
-                            style: textStyle.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: isHighlighted
-                                  ? Colors.teal.shade900
-                                  : Colors.black87,
-                            ),
-                            child: Text(m.totalConsumptionWithCarried.toAppString()),
-                          ),
-                        ),
-                      if (_visibleColumns['paid'] ?? true)
-                        DataCell(
-                          AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 350),
-                            style: textStyle.copyWith(
-                              fontWeight:
-                                  isHighlighted ? FontWeight.bold : FontWeight.normal,
-                              color: isHighlighted
-                                  ? Colors.green.shade800
-                                  : Colors.black87,
-                            ),
-                            child: Text(m.totalPaidThisMonth.toAppString()),
-                          ),
-                        ),
-                      if (_visibleColumns['actions'] ?? true)
-                        DataCell(
-                          Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // زر سداد كلي
-                        ElevatedButton.icon(
-                          style: _fullPaymentStyle,
-                          icon: const Icon(Icons.check, size: 14),
-                          label: const Text('سداد كلي'),
-                          onPressed: m.carriedOver <= 0
-                              ? null
-                              : () async {
-                                  final paid = await PaymentActionDialogs
-                                      .showFullPaymentDialog(
-                                    context: context,
-                                    member: m,
-                                    service: _service,
-                                  );
-                                  if (paid != null) {
-                                    _applyPaymentLocally(
-                                      memberId: m.memberId,
-                                      paidAmount: paid,
-                                    );
-                                  }
-                                },
-                        ),
-                        const SizedBox(width: 6),
-                        // زر سداد جزئي
-                        ElevatedButton.icon(
-                          style: _partialPaymentStyle,
-                          icon: const Icon(Icons.payments_outlined, size: 14),
-                          label: const Text('سداد جزئي'),
-                          onPressed: m.carriedOver <= 0
-                              ? null
-                              : () async {
-                                  final paid = await PaymentActionDialogs
-                                      .showPartialPaymentDialog(
-                                    context: context,
-                                    member: m,
-                                    service: _service,
-                                  );
-                                  if (paid != null) {
-                                    _applyPaymentLocally(
-                                      memberId: m.memberId,
-                                      paidAmount: paid,
-                                    );
-                                  }
-                                },
-                        ),
-                        const SizedBox(width: 6),
-                        // زر تعديل المرحل
-                        OutlinedButton.icon(
-                          style: _editCarriedStyle,
-                          icon: const Icon(Icons.edit_note, size: 14),
-                          label: const Text('تعديل المرحل'),
-                          onPressed: () async {
-                            final newCarried = await PaymentActionDialogs
-                                .showEditCarriedOverDialog(
-                              context: context,
-                              member: m,
-                              service: _service,
-                            );
-                            if (newCarried != null) {
-                              _applyCarriedOverEditLocally(
-                                memberId: m.memberId,
-                                newCarriedOver: newCarried,
-                              );
-                            }
-                          },
-                        ),
-                        const SizedBox(width: 4),
-                        // زر السجل
-                        IconButton(
-                          icon: const Icon(Icons.history_rounded, size: 20),
-                          tooltip: 'سجل المدفوعات',
-                          color: Colors.grey.shade700,
-                          onPressed: () async {
-                            final reverted = await PaymentActionDialogs
-                                .showPaymentHistoryDialog(
-                              context: context,
-                              member: m,
-                              service: _service,
-                            );
-                            if (reverted != null) {
-                              _applyRevertPaymentLocally(
-                                memberId: m.memberId,
-                                revertedAmount: reverted,
-                              );
-                            }
-                          },
-                        ),
-                      ],
+            return AppTableRow(
+              customBackgroundColor: isHighlighted
+                  ? Colors.teal.shade100.withValues(alpha: 0.8)
+                  : (m.carriedOver > 0.01
+                      ? Colors.orange.shade50.withValues(alpha: 0.3)
+                      : null),
+              cells: [
+                if (_visibleColumns['serial'] ?? true)
+                  Text('$idx',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Cairo',
+                          fontSize: 13)),
+                if (_visibleColumns['rank'] ?? true)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8EFE9),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(m.rank,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            fontFamily: 'Cairo')),
+                  ),
+                if (_visibleColumns['name'] ?? true)
+                  Text(m.name,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Cairo',
+                          fontSize: 13)),
+                if (_visibleColumns['consumption'] ?? true)
+                  Text(m.currentConsumption.toAppString(),
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+                if (_visibleColumns['carried_over'] ?? true)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 350),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isHighlighted
+                          ? Colors.teal.shade200
+                          : (m.carriedOver > 0
+                              ? Colors.orange.shade100
+                              : Colors.green.shade50),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      m.carriedOver.toAppString(),
+                      style: textStyle.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: isHighlighted
+                            ? Colors.teal.shade900
+                            : (m.carriedOver > 0
+                                ? Colors.deepOrange.shade900
+                                : Colors.green.shade800),
+                      ),
                     ),
                   ),
-                ],
-              );
-            }).toList(),
-          ),
+                if (_visibleColumns['total_due'] ?? true)
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 350),
+                    style: textStyle.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: isHighlighted
+                          ? Colors.teal.shade900
+                          : Colors.black87,
+                    ),
+                    child: Text(m.totalConsumptionWithCarried.toAppString()),
+                  ),
+                if (_visibleColumns['paid'] ?? true)
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 350),
+                    style: textStyle.copyWith(
+                      fontWeight:
+                          isHighlighted ? FontWeight.bold : FontWeight.normal,
+                      color: isHighlighted
+                          ? Colors.green.shade800
+                          : Colors.black87,
+                    ),
+                    child: Text(m.totalPaidThisMonth.toAppString()),
+                  ),
+                if (_visibleColumns['actions'] ?? true)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // زر سداد كلي
+                      ElevatedButton.icon(
+                        style: _fullPaymentStyle,
+                        icon: const Icon(Icons.check, size: 14),
+                        label: const Text('سداد كلي'),
+                        onPressed: m.carriedOver <= 0
+                            ? null
+                            : () async {
+                                final paid = await PaymentActionDialogs
+                                    .showFullPaymentDialog(
+                                  context: context,
+                                  member: m,
+                                  service: _service,
+                                );
+                                if (paid != null) {
+                                  _applyPaymentLocally(
+                                    memberId: m.memberId,
+                                    paidAmount: paid,
+                                  );
+                                }
+                              },
+                      ),
+                      const SizedBox(width: 6),
+                      // زر سداد جزئي
+                      ElevatedButton.icon(
+                        style: _partialPaymentStyle,
+                        icon: const Icon(Icons.payments_outlined, size: 14),
+                        label: const Text('سداد جزئي'),
+                        onPressed: m.carriedOver <= 0
+                            ? null
+                            : () async {
+                                final paid = await PaymentActionDialogs
+                                    .showPartialPaymentDialog(
+                                  context: context,
+                                  member: m,
+                                  service: _service,
+                                );
+                                if (paid != null) {
+                                  _applyPaymentLocally(
+                                    memberId: m.memberId,
+                                    paidAmount: paid,
+                                  );
+                                }
+                              },
+                      ),
+                      const SizedBox(width: 6),
+                      // زر تعديل المرحل
+                      OutlinedButton.icon(
+                        style: _editCarriedStyle,
+                        icon: const Icon(Icons.edit_note, size: 14),
+                        label: const Text('تعديل المرحل'),
+                        onPressed: () async {
+                          final newCarried = await PaymentActionDialogs
+                              .showEditCarriedOverDialog(
+                            context: context,
+                            member: m,
+                            service: _service,
+                          );
+                          if (newCarried != null) {
+                            _applyCarriedOverEditLocally(
+                              memberId: m.memberId,
+                              newCarriedOver: newCarried,
+                            );
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 4),
+                      // زر السجل
+                      IconButton(
+                        icon: const Icon(Icons.history_rounded, size: 20),
+                        tooltip: 'سجل المدفوعات',
+                        color: Colors.grey.shade700,
+                        onPressed: () async {
+                          final reverted = await PaymentActionDialogs
+                              .showPaymentHistoryDialog(
+                            context: context,
+                            member: m,
+                            service: _service,
+                          );
+                          if (reverted != null) {
+                            _applyRevertPaymentLocally(
+                              memberId: m.memberId,
+                              revertedAmount: reverted,
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+              ],
+            );
+          }).toList(),
         ),
-      ),
-    ),
       ],
     );
   }

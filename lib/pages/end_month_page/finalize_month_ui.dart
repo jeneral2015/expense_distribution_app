@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/app_modern_table.dart';
 
 class FinalizeMonthUI {
   static Widget buildReportView(
@@ -41,90 +42,109 @@ class FinalizeMonthUI {
           const SizedBox(height: 12),
 
           // --- الجدول ---
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              columnSpacing: 30, // مسافة مناسبة بين الأعمدة
-              border: TableBorder.all(
-                width: 1.0,
-                color: Colors.black,
-              ), // ✅ كل الحدود ظاهرة (أفقية + رأسية)
-              columns: [
-                DataColumn(
-                  label: _buildHeader('الاسم'),
-                ),
-                DataColumn(
-                  label: _buildHeader('الوجبات'),
-                ),
-                DataColumn(
-                  label: _buildHeader('المشروبات'),
-                ),
-                DataColumn(
-                  label: _buildHeader('النثريات'),
-                ),
-                DataColumn(
-                  label: _buildHeader('الاستهلاك'),
-                ),
-                DataColumn(
-                  label: _buildHeader('المرحل'),
-                ),
-                DataColumn(
-                  label: _buildHeader('إجمالي الاستهلاك'),
-                ),
-                DataColumn(
-                  label: _buildHeader('المساهمات'),
-                ),
-                DataColumn(
-                  label: _buildHeader('المتبقي'),
-                ),
-              ],
-              rows: summary.map((row) {
-                final remaining = (row['remaining_cash'] as num).toDouble();
-                final carried = ((row['carried_over'] ?? 0) as num).toDouble();
-                final totWithCarried =
-                    ((row['total_consumption_with_carried'] ??
-                            (row['total_consumption'] + carried)) as num)
-                        .toDouble();
+          AppModernTable(
+            columns: [
+              AppTableColumn.text(
+                  text: 'الاسم', width: 170, alignment: Alignment.centerRight),
+              AppTableColumn.text(text: 'الوجبات', width: 95),
+              AppTableColumn.text(text: 'المشروبات', width: 95),
+              AppTableColumn.text(text: 'النثريات', width: 95),
+              AppTableColumn.text(text: 'الاستهلاك', width: 105),
+              AppTableColumn.text(text: 'المرحل', width: 105),
+              AppTableColumn.text(text: 'إجمالي الاستهلاك', width: 115),
+              AppTableColumn.text(text: 'المساهمات', width: 105),
+              AppTableColumn.text(text: 'المتبقي', width: 110),
+            ],
+            rows: summary.map((row) {
+              final remaining = (row['remaining_cash'] as num).toDouble();
+              final carried = ((row['carried_over'] ?? 0) as num).toDouble();
+              final totWithCarried = ((row['total_consumption_with_carried'] ??
+                      (row['total_consumption'] + carried)) as num)
+                  .toDouble();
 
-                return DataRow(
-                  cells: [
-                    DataCell(
-                      _buildCellText(row['name'] ?? ''),
+              return AppTableRow(
+                cells: [
+                  Text(
+                    row['name'] ?? '',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
                     ),
-                    DataCell(
-                      _buildCellText(row['total_meals'].toStringAsFixed(2)),
+                  ),
+                  Text(
+                    row['total_meals'].toStringAsFixed(2),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                  ),
+                  Text(
+                    row['total_drinks'].toStringAsFixed(2),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                  ),
+                  Text(
+                    row['total_miscellaneous'].toStringAsFixed(2),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                  ),
+                  Text(
+                    row['total_consumption'].toStringAsFixed(2),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
                     ),
-                    DataCell(
-                      _buildCellText(row['total_drinks'].toStringAsFixed(2)),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: carried > 0 ? Colors.orange.shade50 : null,
+                      borderRadius: BorderRadius.circular(4),
                     ),
-                    DataCell(
-                      _buildCellText(
-                          row['total_miscellaneous'].toStringAsFixed(2)),
-                    ),
-                    DataCell(
-                      _buildCellText(
-                          row['total_consumption'].toStringAsFixed(2)),
-                    ),
-                    DataCell(
-                      _buildCellText(carried.toStringAsFixed(2)),
-                    ),
-                    DataCell(
-                      _buildCellText(totWithCarried.toStringAsFixed(2)),
-                    ),
-                    DataCell(
-                      _buildCellText(
-                          row['total_contribution'].toStringAsFixed(2)),
-                    ),
-                    DataCell(
-                      _buildColoredText(
-                        row['remaining_cash'].toStringAsFixed(2),
-                        remaining,
+                    child: Text(
+                      carried.toStringAsFixed(2),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        color: carried > 0 ? Colors.deepOrange.shade900 : null,
                       ),
                     ),
-                  ],
-                );
-              }).toList(),
-            ),
+                  ),
+                  Text(
+                    totWithCarried.toStringAsFixed(2),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                    ),
+                  ),
+                  Text(
+                    row['total_contribution'].toStringAsFixed(2),
+                    style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: remaining < 0
+                          ? Colors.red.shade50
+                          : Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      row['remaining_cash'].toStringAsFixed(2),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        color: remaining < 0
+                            ? Colors.red[800]
+                            : Colors.green[800],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }).toList(),
           ),
 
           const SizedBox(height: 32),
@@ -166,50 +186,6 @@ class FinalizeMonthUI {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // --- دالة لإنشاء نص الرأس بالمحاذاة ---
-  static Widget _buildHeader(String text) {
-    return Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-      child: Text(
-        text,
-        style:
-            const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
-        textAlign: TextAlign.center,
-      ),
-    );
-  }
-
-  // --- دالة لإنشاء خلية نصية بالمحاذاة ---
-  static Widget _buildCellText(String text) {
-    return Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-      child: Text(
-        text,
-        style: const TextStyle(fontSize: 14, color: Colors.black),
-        textAlign: TextAlign.center,
-      ),
-    );
-  }
-
-  // --- دالة لإنشاء نص بلون حسب القيمة ---
-  static Widget _buildColoredText(String text, double value) {
-    return Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: value >= 0 ? Colors.green : Colors.red,
-          fontWeight: FontWeight.bold,
-          fontSize: 14,
-        ),
-        textAlign: TextAlign.center,
       ),
     );
   }

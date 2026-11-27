@@ -155,8 +155,12 @@ class _ShowInvoicesPageState extends State<ShowInvoicesPage> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      child: Wrap(
+        alignment: WrapAlignment.spaceAround,
+        runAlignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 10,
         children: [
           _buildSummaryItem(
             title: 'إجمالي الفواتير',
@@ -164,14 +168,12 @@ class _ShowInvoicesPageState extends State<ShowInvoicesPage> {
             icon: Icons.receipt_long,
             color: Colors.amberAccent,
           ),
-          Container(height: 36, width: 1, color: Colors.white24),
           _buildSummaryItem(
             title: 'إجمالي الأصناف',
             value: '$_totalItemsCount',
             icon: Icons.inventory_2_outlined,
             color: Colors.lightBlueAccent,
           ),
-          Container(height: 36, width: 1, color: Colors.white24),
           _buildSummaryItem(
             title: 'إجمالي المشتريات',
             value: '${Formatters.toAppString(_totalSum)} ج.م',
@@ -321,8 +323,11 @@ class _ShowInvoicesPageState extends State<ShowInvoicesPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
                           children: [
                             Text(
                               invoiceNumber,
@@ -352,28 +357,45 @@ class _ShowInvoicesPageState extends State<ShowInvoicesPage> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Row(
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Icon(Icons.access_time, size: 14, color: Colors.white60),
-                            const SizedBox(width: 4),
-                            Text(
-                              createdAt,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                                fontFamily: 'Cairo',
+                            if (createdAt.isNotEmpty)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.access_time, size: 14, color: Colors.white60),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      createdAt,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12,
+                                        fontFamily: 'Cairo',
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(width: 16),
-                            const Icon(Icons.format_list_numbered, size: 14, color: Colors.white60),
-                            const SizedBox(width: 4),
-                            Text(
-                              '$itemsCount أصناف',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                                fontFamily: 'Cairo',
-                              ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.format_list_numbered, size: 14, color: Colors.white60),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '$itemsCount أصناف',
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                    fontFamily: 'Cairo',
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
