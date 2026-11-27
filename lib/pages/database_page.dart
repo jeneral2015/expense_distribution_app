@@ -293,7 +293,9 @@ class _DatabasePageState extends State<DatabasePage> {
       }
 
       await widget.db.importDatabaseBytes(bytes);
+      widget.sync.notifySyncChanged();
 
+      if (!mounted) return;
       Navigator.pop(context);
       setState(() {});
       _snack('تم استيراد قاعدة البيانات بنجاح!');
@@ -309,47 +311,54 @@ class _DatabasePageState extends State<DatabasePage> {
   }
 
   Future<void> _deleteDatabase() async {
-    if (kIsWeb) {
-      _snack('هذه الخاصية غير مدعومة على الويب');
-      return;
-    }
-
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('تأكيد الحذف'),
-        content: const Text('هل أنت متأكد أنك تريد حذف قاعدة البيانات؟'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('لا'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('نعم'),
-          ),
-        ],
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('تأكيد الحذف',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          content: const Text(
+              'هل أنت متأكد أنك تريد مسح قاعدة البيانات المحلية وإنشاء قاعدة جديدة فارغة؟'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('لا'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red[700]),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('نعم'),
+            ),
+          ],
+        ),
       ),
     );
 
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
 
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const Center(child: CircularProgressIndicator()),
-      );
-
       await widget.db.initializeNewDatabase();
+      widget.sync.notifySyncChanged();
 
-      Navigator.pop(context);
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
       setState(() {});
 
       _snack('تم حذف قاعدة البيانات وإنشاء قاعدة جديدة فارغة!');
     } catch (e) {
-      Navigator.pop(context);
-      _snack('حدث خطأ أثناء الحذف: $e');
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        _snack('حدث خطأ أثناء الحذف: $e');
+      }
     }
   }
 

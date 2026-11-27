@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../utils/database.dart';
 import '../utils/logger.dart';
@@ -18,7 +19,7 @@ class CloudSyncStatus {
   });
 }
 
-class SyncService {
+class SyncService extends ChangeNotifier {
   SyncService({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
@@ -53,6 +54,9 @@ class SyncService {
     'purchase_invoices_archive',
     'purchase_invoice_items_archive',
   ];
+
+  /// إشعار المستمعين بإعادة فحص حالة المزامنة (مثلاً بعد مسح أو استيراد قاعدة البيانات).
+  void notifySyncChanged() => notifyListeners();
 
   DocumentReference<Map<String, dynamic>> _metaRef(String userId) =>
       _firestore.collection('users').doc(userId).collection('meta').doc('sync');
@@ -90,6 +94,24 @@ class SyncService {
       }
 
       final localTime = await db.getLocalRevisionTime();
+      final lastSyncedRemoteAt = await db.getLastSyncedRemoteTime();
+
+      if (remoteTime == null) {
+        return const CloudSyncStatus(isCloudNewer: false);
+      }
+
+      final bool remoteChangedSinceLastSync = lastSyncedRemoteAt == null ||
+          remoteTime.difference(lastSyncedRemoteAt).inSeconds > 5;
+
+      if (!remoteChangedSinceLastSync) {
+        return CloudSyncStatus(
+          isCloudNewer: false,
+          isLocalEmpty: false,
+          remoteTime: remoteTime,
+          localTime: localTime,
+        );
+      }
+
       if (localTime == null) {
         return CloudSyncStatus(
           isCloudNewer: true,
@@ -97,10 +119,6 @@ class SyncService {
           remoteTime: remoteTime,
           localTime: null,
         );
-      }
-
-      if (remoteTime == null) {
-        return const CloudSyncStatus(isCloudNewer: false);
       }
 
       // Check if remote is newer by more than 60 seconds
@@ -152,12 +170,19 @@ class SyncService {
     });
 
     await batch.commit();
+    final remoteTime = await getRemoteUpdatedAt(userId);
+    await db.setSyncTimestamps(
+      remoteTime: remoteTime,
+      localTime: remoteTime ?? DateTime.now(),
+    );
+    notifyListeners();
     AppLogger.logInfo('Uploaded local database to Firestore for $userId');
   }
 
   Future<void> downloadToLocal(String userId, DatabaseManager db) async {
     if (db.database == null) await db.initializeDatabase();
     final database = db.database!;
+    final remoteTime = await getRemoteUpdatedAt(userId);
 
     await database.transaction((txn) async {
       await txn.execute('PRAGMA foreign_keys = OFF');
@@ -177,6 +202,11 @@ class SyncService {
       await txn.execute('PRAGMA foreign_keys = ON');
     });
 
+    await db.setSyncTimestamps(
+      remoteTime: remoteTime,
+      localTime: remoteTime ?? DateTime.now(),
+    );
+    notifyListeners();
     AppLogger.logInfo('Downloaded Firestore data into local DB for $userId');
   }
 

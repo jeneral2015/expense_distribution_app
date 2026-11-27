@@ -154,7 +154,15 @@ class DatabaseManager {
   Future<void> initializeNewDatabase() async {
     await closeConnection();
     final path = await databasePath();
-    await deleteDatabase(path);
+    bool deletedCleanly = false;
+    try {
+      await deleteDatabase(path);
+      deletedCleanly = true;
+    } catch (e) {
+      AppLogger.logWarning(
+          'deleteDatabase failed ($e); falling back to clearing tables');
+    }
+
     _database = await openDatabase(
       path,
       version: 5,
@@ -182,9 +190,35 @@ class DatabaseManager {
         }
       },
     );
+
+    if (!deletedCleanly) {
+      await _clearAllTablesAndReset(_database!);
+    }
+
     await ensureSchemaVersion4(_database!);
     await ensureSchemaVersion5(_database!);
     await _database!.execute('PRAGMA foreign_keys = ON;');
+  }
+
+  Future<void> _clearAllTablesAndReset(Database db) async {
+    await db.transaction((txn) async {
+      await txn.execute('PRAGMA foreign_keys = OFF');
+      final tables = await txn.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+      );
+      for (final row in tables) {
+        final name = row['name'] as String?;
+        if (name != null) {
+          await txn.delete(name);
+        }
+      }
+      try {
+        await txn.delete('sqlite_sequence');
+      } catch (_) {}
+      await txn.execute('PRAGMA foreign_keys = ON');
+    });
+    await _ensureSyncMetadata(db);
+    await _installSyncRevisionTriggers(db);
   }
 
   Future<void> _createTables(Database db) async {
@@ -377,13 +411,20 @@ class DatabaseManager {
     await _createArchiveTables(db);
   }
 
-  Future<void> _ensureSyncMetadata(Database db) async {
+  Future<void> _ensureSyncMetadata(DatabaseExecutor db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS sync_metadata (
         id INTEGER PRIMARY KEY CHECK (id = 1),
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        last_synced_remote_at TEXT
       )
     ''');
+    final cols = await db.rawQuery('PRAGMA table_info(sync_metadata)');
+    final colNames = cols.map((c) => c['name'] as String).toSet();
+    if (!colNames.contains('last_synced_remote_at')) {
+      await db.execute(
+          'ALTER TABLE sync_metadata ADD COLUMN last_synced_remote_at TEXT');
+    }
     await db.rawInsert(
       "INSERT OR IGNORE INTO sync_metadata (id, updated_at) VALUES (1, datetime('now'))",
     );
@@ -448,15 +489,50 @@ class DatabaseManager {
     }
   }
 
+  DateTime? _parseSqliteTimestamp(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+
+    final hasTimezone = trimmed.endsWith('Z') ||
+        RegExp(r'[+-]\d{2}:?\d{2}$').hasMatch(trimmed);
+    final normalized = hasTimezone
+        ? trimmed
+        : '${trimmed.replaceFirst(' ', 'T')}Z';
+    return DateTime.tryParse(normalized)?.toLocal();
+  }
+
   Future<DateTime?> getLocalRevisionTime() async {
     if (_database == null || !_database!.isOpen) await initializeDatabase();
     final row = await _database!.rawQuery(
       'SELECT updated_at FROM sync_metadata WHERE id = 1 LIMIT 1',
     );
     if (row.isEmpty) return null;
-    final raw = row.first['updated_at'] as String?;
-    if (raw == null) return null;
-    return DateTime.tryParse(raw);
+    return _parseSqliteTimestamp(row.first['updated_at'] as String?);
+  }
+
+  Future<DateTime?> getLastSyncedRemoteTime() async {
+    if (_database == null || !_database!.isOpen) await initializeDatabase();
+    await _ensureSyncMetadata(_database!);
+    final row = await _database!.rawQuery(
+      'SELECT last_synced_remote_at FROM sync_metadata WHERE id = 1 LIMIT 1',
+    );
+    if (row.isEmpty) return null;
+    return _parseSqliteTimestamp(row.first['last_synced_remote_at'] as String?);
+  }
+
+  Future<void> setSyncTimestamps({
+    DateTime? remoteTime,
+    DateTime? localTime,
+  }) async {
+    if (_database == null || !_database!.isOpen) await initializeDatabase();
+    await _ensureSyncMetadata(_database!);
+    final localIso = (localTime ?? DateTime.now()).toUtc().toIso8601String();
+    final remoteIso = remoteTime?.toUtc().toIso8601String();
+    await _database!.rawUpdate(
+      'UPDATE sync_metadata SET updated_at = ?, last_synced_remote_at = COALESCE(?, last_synced_remote_at) WHERE id = 1',
+      [localIso, remoteIso],
+    );
   }
 
   Future<bool> hasLocalData() async {
@@ -1149,6 +1225,7 @@ class DatabaseManager {
     final db = executor ?? _database;
     if (db == null) return;
     try {
+      await _ensureSyncMetadata(db);
       final fkList =
           await db.rawQuery('PRAGMA foreign_key_list(closure_summary)');
       final hasMembersFk = fkList.any((row) => row['table'] == 'members');

@@ -331,14 +331,36 @@ class _TopBar extends StatefulWidget {
   State<_TopBar> createState() => _TopBarState();
 }
 
-class _TopBarState extends State<_TopBar> {
+class _TopBarState extends State<_TopBar> with WidgetsBindingObserver {
   CloudSyncStatus? _syncStatus;
   bool _checkingSync = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.sync.addListener(_onSyncChanged);
     _checkSync();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.sync.removeListener(_onSyncChanged);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkSync();
+    }
+  }
+
+  void _onSyncChanged() {
+    if (mounted) {
+      _checkSync();
+    }
   }
 
   Future<void> _checkSync() async {
