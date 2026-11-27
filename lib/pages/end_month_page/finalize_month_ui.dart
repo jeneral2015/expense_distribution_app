@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
 
 class FinalizeMonthUI {
-  static Widget buildReportView(Map<String, dynamic> reportData, TextStyle titleStyle) {
+  static Widget buildReportView(
+      Map<String, dynamic> reportData, TextStyle titleStyle) {
     final period = reportData['periodData'];
     final summary = reportData['summaryData'] as List<dynamic>? ?? [];
     final totalMeals = reportData['totalMeals'] ?? 0.0;
     final totalDrinks = reportData['totalDrinks'] ?? 0.0;
     final totalMisc = reportData['totalMisc'] ?? 0.0;
     final totalConsumption = reportData['totalConsumption'] ?? 0.0;
+    final totalCarriedOver = reportData['totalCarriedOver'] ?? 0.0;
     final totalContributions = reportData['totalContributions'] ?? 0.0;
     final totalRemainingItems = reportData['totalRemainingItems'] ?? 0.0;
+    final openingCash = reportData['openingCash'] ?? 0.0;
+    final collectedPayments = reportData['collectedPayments'] ?? 0.0;
     final totalRemainingCash = reportData['totalRemainingCash'] ?? 0.0;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center, // ⬅️ المحاذاة العامة للوسطين
+        crossAxisAlignment:
+            CrossAxisAlignment.center, // ⬅️ المحاذاة العامة للوسطين
         children: [
           // --- الفترة ---
           if (period != null)
@@ -29,7 +34,8 @@ class FinalizeMonthUI {
           // --- عنوان ملخص الأعضاء ---
           const Text(
             "ملخص الأعضاء:",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
+            style: TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
@@ -60,6 +66,12 @@ class FinalizeMonthUI {
                   label: _buildHeader('الاستهلاك'),
                 ),
                 DataColumn(
+                  label: _buildHeader('المرحل'),
+                ),
+                DataColumn(
+                  label: _buildHeader('إجمالي الاستهلاك'),
+                ),
+                DataColumn(
                   label: _buildHeader('المساهمات'),
                 ),
                 DataColumn(
@@ -68,6 +80,12 @@ class FinalizeMonthUI {
               ],
               rows: summary.map((row) {
                 final remaining = (row['remaining_cash'] as num).toDouble();
+                final carried = ((row['carried_over'] ?? 0) as num).toDouble();
+                final totWithCarried =
+                    ((row['total_consumption_with_carried'] ??
+                            (row['total_consumption'] + carried)) as num)
+                        .toDouble();
+
                 return DataRow(
                   cells: [
                     DataCell(
@@ -80,13 +98,22 @@ class FinalizeMonthUI {
                       _buildCellText(row['total_drinks'].toStringAsFixed(2)),
                     ),
                     DataCell(
-                      _buildCellText(row['total_miscellaneous'].toStringAsFixed(2)),
+                      _buildCellText(
+                          row['total_miscellaneous'].toStringAsFixed(2)),
                     ),
                     DataCell(
-                      _buildCellText(row['total_consumption'].toStringAsFixed(2)),
+                      _buildCellText(
+                          row['total_consumption'].toStringAsFixed(2)),
                     ),
                     DataCell(
-                      _buildCellText(row['total_contribution'].toStringAsFixed(2)),
+                      _buildCellText(carried.toStringAsFixed(2)),
+                    ),
+                    DataCell(
+                      _buildCellText(totWithCarried.toStringAsFixed(2)),
+                    ),
+                    DataCell(
+                      _buildCellText(
+                          row['total_contribution'].toStringAsFixed(2)),
                     ),
                     DataCell(
                       _buildColoredText(
@@ -105,7 +132,8 @@ class FinalizeMonthUI {
           // --- إجماليات الشهر ---
           const Text(
             "إجماليات الشهر:",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
+            style: TextStyle(
+                fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
@@ -123,9 +151,15 @@ class FinalizeMonthUI {
                     _buildTotalRow("إجمالي المشروبات", totalDrinks),
                     _buildTotalRow("إجمالي النثريات", totalMisc),
                     _buildTotalRow("إجمالي الاستهلاك", totalConsumption),
+                    _buildTotalRow(
+                        "إجمالي المرحل غير المسدد", totalCarriedOver),
                     _buildTotalRow("إجمالي المساهمات", totalContributions),
-                    _buildTotalRow("إجمالي المتبقيات", totalRemainingItems),
-                    _buildTotalRow("النقدي المتبقي", totalRemainingCash),
+                    _buildTotalRow(
+                        "إجمالي المتبقيات بالمخزون", totalRemainingItems),
+                    _buildTotalRow("النقدية المرحلة من السابق", openingCash),
+                    _buildTotalRow(
+                        "النقدية المحصلة هذا الشهر", collectedPayments),
+                    _buildTotalRow("صافي النقدية المتبقية", totalRemainingCash),
                   ],
                 ),
               ),
@@ -143,7 +177,8 @@ class FinalizeMonthUI {
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
       child: Text(
         text,
-        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+        style:
+            const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
         textAlign: TextAlign.center,
       ),
     );
@@ -189,7 +224,8 @@ class FinalizeMonthUI {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+              style: const TextStyle(
+                  fontWeight: FontWeight.bold, color: Colors.black),
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
             ),

@@ -26,6 +26,7 @@ class DistributeExpensesPage extends StatelessWidget {
       },
       child: BackgroundScaffold(
         title: 'توزيع المصروفات',
+        onBack: () => navigateToMain(),
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20.0),
@@ -53,6 +54,14 @@ class DistributeExpensesPage extends StatelessWidget {
                       text: '🍽️ الوجبات',
                       onPressed: () => context.go('/meal'),
                       bgColor: Colors.green[700]!,
+                      width: buttonWidth,
+                      height: buttonHeight,
+                    ),
+                    const SizedBox(height: spacing),
+                    createButton(
+                      text: '📦 إضافة نثريات',
+                      onPressed: () => context.go('/add_misc'),
+                      bgColor: Colors.orange[800]!,
                       width: buttonWidth,
                       height: buttonHeight,
                     ),

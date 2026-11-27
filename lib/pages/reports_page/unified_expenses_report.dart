@@ -5,6 +5,7 @@ import '../../utils/background_scaffold.dart';
 import '../../utils/excel_export.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
+import '../../core/widgets/column_visibility_button.dart';
 
 class ExpensesReportPage extends StatefulWidget {
   final DatabaseManager db;
@@ -46,11 +47,61 @@ class _ExpensesReportPageState extends State<ExpensesReportPage> {
 
   bool get isArchived => widget.archiveKeyId != null;
 
+  static const Map<String, String> _tableColumns = {
+    'item_name': 'اسم الصنف',
+    'quantity': 'الكمية',
+    'price': 'سعر الوحدة',
+    'total_price': 'السعر الكامل',
+    'consumption': 'الاستهلاك',
+  };
+
+  late Map<String, bool> _visibleColumns;
+
   @override
   void initState() {
     super.initState();
+    _visibleColumns = Map.fromIterable(_tableColumns.keys, value: (_) => true);
+    _loadColumnSettings();
     _fetchExpensesData();
     searchController.addListener(_applyFilter);
+  }
+
+  Future<void> _loadColumnSettings() async {
+    final saved = await widget.db.getTableColumnSettings('expenses_report');
+    if (saved != null && mounted) {
+      setState(() {
+        for (final k in _tableColumns.keys) {
+          if (saved.containsKey(k)) {
+            _visibleColumns[k] = saved[k]!;
+          }
+        }
+      });
+    }
+  }
+
+  void _onColumnToggled(String key, bool isVisible) {
+    setState(() {
+      _visibleColumns[key] = isVisible;
+    });
+    widget.db.saveTableColumnSettings('expenses_report', _visibleColumns);
+  }
+
+  void _onSelectAllColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('expenses_report', _visibleColumns);
+  }
+
+  void _onResetDefaultColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('expenses_report', _visibleColumns);
   }
 
   @override
@@ -196,23 +247,32 @@ class _ExpensesReportPageState extends State<ExpensesReportPage> {
         return;
       }
 
-      final columns = [
-        'اسم الصنف',
-        'الكمية',
-        'سعر الوحدة',
-        'السعر الكامل',
-        'الاستهلاك',
-      ];
+      final List<String> columns = [];
+      if (_visibleColumns['item_name'] ?? true) columns.add('اسم الصنف');
+      if (_visibleColumns['quantity'] ?? true) columns.add('الكمية');
+      if (_visibleColumns['price'] ?? true) columns.add('سعر الوحدة');
+      if (_visibleColumns['total_price'] ?? true) columns.add('السعر الكامل');
+      if (_visibleColumns['consumption'] ?? true) columns.add('الاستهلاك');
 
-      final rows = filteredExpenses
-          .map((row) => [
-                row['item_name']?.toString() ?? '',
-                Formatters.toDouble(row['quantity']),
-                Formatters.toDouble(row['price']),
-                Formatters.toDouble(row['total_price']),
-                Formatters.toDouble(row['consumption']),
-              ])
-          .toList();
+      final rows = filteredExpenses.map((row) {
+        final list = <dynamic>[];
+        if (_visibleColumns['item_name'] ?? true) {
+          list.add(row['item_name']?.toString() ?? '');
+        }
+        if (_visibleColumns['quantity'] ?? true) {
+          list.add(Formatters.toDouble(row['quantity']));
+        }
+        if (_visibleColumns['price'] ?? true) {
+          list.add(Formatters.toDouble(row['price']));
+        }
+        if (_visibleColumns['total_price'] ?? true) {
+          list.add(Formatters.toDouble(row['total_price']));
+        }
+        if (_visibleColumns['consumption'] ?? true) {
+          list.add(Formatters.toDouble(row['consumption']));
+        }
+        return list;
+      }).toList();
 
       final extraInfo = <String, String>{
         'نوع التقرير': isArchived
@@ -232,24 +292,36 @@ class _ExpensesReportPageState extends State<ExpensesReportPage> {
         extraInfo['الفترة'] = '$startDate إلى $endDate';
       }
 
-      final inventoryConsumption =
-          (totalPurchasesExcludingMisc - totalRemaining)
-              .clamp(0.0, double.infinity);
+      List<List<dynamic>> totals = [];
+      if (columns.isNotEmpty) {
+        List<dynamic> makeTotalRow(String label, {double? totalVal, double? consumVal}) {
+          final row = <dynamic>[label];
+          for (int i = 1; i < columns.length; i++) {
+            final colName = columns[i];
+            if (colName == 'السعر الكامل' && totalVal != null) {
+              row.add(totalVal);
+            } else if (colName == 'الاستهلاك' && consumVal != null) {
+              row.add(consumVal);
+            } else {
+              row.add('');
+            }
+          }
+          return row;
+        }
 
-      final totals = [
-        ['إجمالي المصروفات (الكلي)', '', '', totalExpenses, ''],
-        [
-          'إجمالي المشتريات (بدون نثريات)',
-          '',
-          '',
-          totalPurchasesExcludingMisc,
-          ''
-        ],
-        ['إجمالي النثريات', '', '', totalMisc, ''],
-        ['استهلاك المشتريات (المخزون)', '', '', '', inventoryConsumption],
-        ['إجمالي الاستهلاك (الكلي)', '', '', '', totalConsumption],
-        ['إجمالي قيمة المتبقيات', '', '', totalRemaining, ''],
-      ];
+        final inventoryConsumption =
+            (totalPurchasesExcludingMisc - totalRemaining)
+                .clamp(0.0, double.infinity);
+
+        totals = [
+          makeTotalRow('إجمالي المصروفات (الكلي)', totalVal: totalExpenses),
+          makeTotalRow('إجمالي المشتريات (بدون نثريات)', totalVal: totalPurchasesExcludingMisc),
+          makeTotalRow('إجمالي النثريات', totalVal: totalMisc),
+          makeTotalRow('استهلاك المشتريات (المخزون)', consumVal: inventoryConsumption),
+          makeTotalRow('إجمالي الاستهلاك (الكلي)', consumVal: totalConsumption),
+          makeTotalRow('إجمالي قيمة المتبقيات', totalVal: totalRemaining),
+        ];
+      }
 
       final title = isArchived
           ? 'تقرير_المصروفات_أرشيف_${widget.archiveKeyId}'
@@ -327,7 +399,30 @@ class _ExpensesReportPageState extends State<ExpensesReportPage> {
                               fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                       )
-                    else
+                    else ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            ColumnVisibilityButton(
+                              columns: _tableColumns,
+                              visibleColumns: _visibleColumns,
+                              onColumnToggled: _onColumnToggled,
+                              onSelectAll: _onSelectAllColumns,
+                              onResetDefaults: _onResetDefaultColumns,
+                            ),
+                            Text(
+                              'عدد الأصناف: ${filteredExpenses.length}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                fontFamily: 'Cairo',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
@@ -339,12 +434,17 @@ class _ExpensesReportPageState extends State<ExpensesReportPage> {
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Cairo',
                           ),
-                          columns: const [
-                            DataColumn(label: Text('اسم الصنف')),
-                            DataColumn(label: Text('الكمية')),
-                            DataColumn(label: Text('سعر الوحدة')),
-                            DataColumn(label: Text('السعر الكامل')),
-                            DataColumn(label: Text('الاستهلاك')),
+                          columns: [
+                            if (_visibleColumns['item_name'] ?? true)
+                              const DataColumn(label: Text('اسم الصنف')),
+                            if (_visibleColumns['quantity'] ?? true)
+                              const DataColumn(label: Text('الكمية')),
+                            if (_visibleColumns['price'] ?? true)
+                              const DataColumn(label: Text('سعر الوحدة')),
+                            if (_visibleColumns['total_price'] ?? true)
+                              const DataColumn(label: Text('السعر الكامل')),
+                            if (_visibleColumns['consumption'] ?? true)
+                              const DataColumn(label: Text('الاستهلاك')),
                           ],
                           rows: filteredExpenses.map((row) {
                             final qty = Formatters.toDouble(row['quantity']);
@@ -356,22 +456,28 @@ class _ExpensesReportPageState extends State<ExpensesReportPage> {
 
                             return DataRow(
                               cells: [
-                                DataCell(Text(
-                                    row['item_name']?.toString() ?? '',
-                                    style: textStyle)),
-                                DataCell(
-                                    Text(qty.toAppString(), style: textStyle)),
-                                DataCell(Text(price.toAppString(),
-                                    style: textStyle)),
-                                DataCell(Text(totalPrice.toAppString(),
-                                    style: textStyle)),
-                                DataCell(Text(consumption.toAppString(),
-                                    style: textStyle)),
+                                if (_visibleColumns['item_name'] ?? true)
+                                  DataCell(Text(
+                                      row['item_name']?.toString() ?? '',
+                                      style: textStyle)),
+                                if (_visibleColumns['quantity'] ?? true)
+                                  DataCell(
+                                      Text(qty.toAppString(), style: textStyle)),
+                                if (_visibleColumns['price'] ?? true)
+                                  DataCell(Text(price.toAppString(),
+                                      style: textStyle)),
+                                if (_visibleColumns['total_price'] ?? true)
+                                  DataCell(Text(totalPrice.toAppString(),
+                                      style: textStyle)),
+                                if (_visibleColumns['consumption'] ?? true)
+                                  DataCell(Text(consumption.toAppString(),
+                                      style: textStyle)),
                               ],
                             );
                           }).toList(),
                         ),
                       ),
+                    ],
                     const SizedBox(height: 24),
 
                     // Summary Cards

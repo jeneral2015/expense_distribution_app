@@ -28,6 +28,8 @@ class _DrinkPageState extends State<DrinkPage> {
   late String? _drinkName;
   late TextEditingController _quantityController;
   late String? _memberId;
+  late Future<List<Map<String, dynamic>>> _drinksFuture;
+  late Future<List<Map<String, dynamic>>> _membersFuture;
 
   @override
   void initState() {
@@ -38,7 +40,15 @@ class _DrinkPageState extends State<DrinkPage> {
     _drinkName = null;
     _quantityController = TextEditingController();
     _memberId = null;
+    _drinksFuture = _fetchDrinks();
+    _membersFuture = _fetchMembers();
   }
+
+  Future<List<Map<String, dynamic>>> _fetchDrinks() =>
+      widget.db.fetchAll('SELECT item_name FROM expenses WHERE is_drink = 1');
+
+  Future<List<Map<String, dynamic>>> _fetchMembers() => widget.db.fetchAll(
+      'SELECT member_id, rank, name FROM members ORDER BY ${AppRanks.sqlRankOrder('rank')}');
 
   @override
   void dispose() {
@@ -59,6 +69,7 @@ class _DrinkPageState extends State<DrinkPage> {
     _drinkName = null;
     _quantityController.clear();
     _memberId = null;
+    _drinksFuture = _fetchDrinks();
     setState(() {});
   }
 
@@ -254,6 +265,7 @@ class _DrinkPageState extends State<DrinkPage> {
       child: BackgroundScaffold(
         title: 'توزيع المشروبات',
         backgroundImagePath: widget.backgroundImagePath,
+        onBack: () => widget.navigateToDistribute_expenses(),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final double formWidth = constraints.maxWidth < 600
@@ -303,8 +315,7 @@ class _DrinkPageState extends State<DrinkPage> {
                     ),
                     const SizedBox(height: 20),
                     FutureBuilder<List<Map<String, dynamic>>>(
-                      future: widget.db.fetchAll(
-                          'SELECT item_name FROM expenses WHERE is_drink = 1'),
+                      future: _drinksFuture,
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
@@ -329,6 +340,7 @@ class _DrinkPageState extends State<DrinkPage> {
                         }
                         return DropdownButtonFormField<String>(
                           value: _drinkName,
+                          onTap: () => FocusScope.of(context).unfocus(),
                           decoration: InputDecoration(
                             labelText: 'اختر المشروب',
                             labelStyle: const TextStyle(
@@ -419,8 +431,7 @@ class _DrinkPageState extends State<DrinkPage> {
                     ),
                     const SizedBox(height: 20),
                     FutureBuilder<List<Map<String, dynamic>>>(
-                      future: widget.db.fetchAll(
-                          'SELECT member_id, rank, name FROM members ORDER BY ${AppRanks.sqlRankOrder('rank')}'),
+                      future: _membersFuture,
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
@@ -445,6 +456,7 @@ class _DrinkPageState extends State<DrinkPage> {
                         }
                         return DropdownButtonFormField<String>(
                           value: _memberId,
+                          onTap: () => FocusScope.of(context).unfocus(),
                           decoration: InputDecoration(
                             labelText: 'اختر الشخص',
                             labelStyle: const TextStyle(

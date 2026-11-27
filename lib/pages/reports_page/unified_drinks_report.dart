@@ -5,6 +5,7 @@ import '../../utils/background_scaffold.dart';
 import '../../utils/excel_export.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
+import '../../core/widgets/column_visibility_button.dart';
 import '../../services/auth_service.dart';
 import '../../utils/helpers.dart' as helpers;
 
@@ -49,10 +50,60 @@ class _DrinksReportPageState extends State<DrinksReportPage> {
 
   bool get isArchived => widget.archiveKeyId != null;
 
+  static const Map<String, String> _tableColumns = {
+    'member': 'اسم المشترك',
+    'drink_name': 'المشروب',
+    'quantity': 'العدد',
+    'date': 'التاريخ',
+    'cost': 'التكلفة',
+  };
+
+  late Map<String, bool> _visibleColumns;
+
   @override
   void initState() {
     super.initState();
+    _visibleColumns = Map.fromIterable(_tableColumns.keys, value: (_) => true);
+    _loadColumnSettings();
     _fetchDrinksData();
+  }
+
+  Future<void> _loadColumnSettings() async {
+    final saved = await widget.db.getTableColumnSettings('drinks_report');
+    if (saved != null && mounted) {
+      setState(() {
+        for (final k in _tableColumns.keys) {
+          if (saved.containsKey(k)) {
+            _visibleColumns[k] = saved[k]!;
+          }
+        }
+      });
+    }
+  }
+
+  void _onColumnToggled(String key, bool isVisible) {
+    setState(() {
+      _visibleColumns[key] = isVisible;
+    });
+    widget.db.saveTableColumnSettings('drinks_report', _visibleColumns);
+  }
+
+  void _onSelectAllColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('drinks_report', _visibleColumns);
+  }
+
+  void _onResetDefaultColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('drinks_report', _visibleColumns);
   }
 
   Future<void> _fetchDrinksData() async {
@@ -72,7 +123,7 @@ class _DrinksReportPageState extends State<DrinksReportPage> {
         const query = '''
           SELECT dr.drink_record_id, m.name, m.rank, dr.drink_name, dr.quantity, dr.date, dr.total_cost
           FROM drink_records_archive dr
-          JOIN members_archive m ON dr.member_id = m.member_id
+          JOIN members_archive m ON (dr.member_id = m.member_id AND m.archive_key_id = dr.archive_key_id)
           WHERE dr.archive_key_id = ?
           ORDER BY dr.date DESC, dr.drink_record_id DESC
         ''';
@@ -221,16 +272,32 @@ class _DrinksReportPageState extends State<DrinksReportPage> {
         return;
       }
 
-      final columns = ['اسم المشترك', 'المشروب', 'العدد', 'التاريخ', 'التكلفة'];
-      final rows = filteredDrinks
-          .map((row) => [
-                _formatMember(row['rank'], row['name']),
-                row['drink_name']?.toString() ?? '',
-                Formatters.toInt(row['quantity']),
-                row['date']?.toString() ?? '',
-                Formatters.toDouble(row['total_cost']),
-              ])
-          .toList();
+      final List<String> columns = [];
+      if (_visibleColumns['member'] ?? true) columns.add('اسم المشترك');
+      if (_visibleColumns['drink_name'] ?? true) columns.add('المشروب');
+      if (_visibleColumns['quantity'] ?? true) columns.add('العدد');
+      if (_visibleColumns['date'] ?? true) columns.add('التاريخ');
+      if (_visibleColumns['cost'] ?? true) columns.add('التكلفة');
+
+      final rows = filteredDrinks.map((row) {
+        final list = <dynamic>[];
+        if (_visibleColumns['member'] ?? true) {
+          list.add(_formatMember(row['rank'], row['name']));
+        }
+        if (_visibleColumns['drink_name'] ?? true) {
+          list.add(row['drink_name']?.toString() ?? '');
+        }
+        if (_visibleColumns['quantity'] ?? true) {
+          list.add(Formatters.toInt(row['quantity']));
+        }
+        if (_visibleColumns['date'] ?? true) {
+          list.add(row['date']?.toString() ?? '');
+        }
+        if (_visibleColumns['cost'] ?? true) {
+          list.add(Formatters.toDouble(row['total_cost']));
+        }
+        return list;
+      }).toList();
 
       final extraInfo = <String, String>{
         'نوع التقرير': isArchived
@@ -245,9 +312,17 @@ class _DrinksReportPageState extends State<DrinksReportPage> {
         extraInfo['الفترة'] = '$startDate إلى $endDate';
       }
 
-      final totals = [
-        ['إجمالي التكلفة', '', '', '', totalCost],
-      ];
+      final totalsRow = <dynamic>[];
+      for (int i = 0; i < columns.length; i++) {
+        if (i == 0) {
+          totalsRow.add('إجمالي التكلفة');
+        } else if (i == columns.length - 1 && (_visibleColumns['cost'] ?? true)) {
+          totalsRow.add(totalCost);
+        } else {
+          totalsRow.add('');
+        }
+      }
+      final totals = [totalsRow];
 
       final title = isArchived
           ? 'تقرير_المشروبات_أرشيف_${widget.archiveKeyId}'
@@ -456,7 +531,30 @@ class _DrinksReportPageState extends State<DrinksReportPage> {
                               fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                       )
-                    else
+                    else ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            ColumnVisibilityButton(
+                              columns: _tableColumns,
+                              visibleColumns: _visibleColumns,
+                              onColumnToggled: _onColumnToggled,
+                              onSelectAll: _onSelectAllColumns,
+                              onResetDefaults: _onResetDefaultColumns,
+                            ),
+                            Text(
+                              'عدد السجلات: ${filteredDrinks.length}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                fontFamily: 'Cairo',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
@@ -471,37 +569,42 @@ class _DrinksReportPageState extends State<DrinksReportPage> {
                           ),
                           columns: [
                             if (!isArchived)
-                            DataColumn(
-                              label: Tooltip(
-                                message: 'تحديد الكل',
-                                child: Checkbox(
-                                  value: filteredDrinks.isNotEmpty &&
-                                      selectedDrinkIds.length ==
-                                          filteredDrinks.length,
-                                  activeColor: Colors.green,
-                                  checkColor: Colors.white,
-                                  side: const BorderSide(
-                                      color: Colors.white, width: 2),
-                                  onChanged: (bool? val) {
-                                    setState(() {
-                                      if (val == true) {
-                                        selectedDrinkIds = filteredDrinks
-                                            .map((d) =>
-                                                d['drink_record_id'] as int)
-                                            .toSet();
-                                      } else {
-                                        selectedDrinkIds.clear();
-                                      }
-                                    });
-                                  },
+                              DataColumn(
+                                label: Tooltip(
+                                  message: 'تحديد الكل',
+                                  child: Checkbox(
+                                    value: filteredDrinks.isNotEmpty &&
+                                        selectedDrinkIds.length ==
+                                            filteredDrinks.length,
+                                    activeColor: Colors.green,
+                                    checkColor: Colors.white,
+                                    side: const BorderSide(
+                                        color: Colors.white, width: 2),
+                                    onChanged: (bool? val) {
+                                      setState(() {
+                                        if (val == true) {
+                                          selectedDrinkIds = filteredDrinks
+                                              .map((d) =>
+                                                  d['drink_record_id'] as int)
+                                              .toSet();
+                                        } else {
+                                          selectedDrinkIds.clear();
+                                        }
+                                      });
+                                    },
+                                  ),
                                 ),
                               ),
-                            ),
-                            const DataColumn(label: Text('اسم المشترك')),
-                            const DataColumn(label: Text('المشروب')),
-                            const DataColumn(label: Text('العدد')),
-                            const DataColumn(label: Text('التاريخ')),
-                            const DataColumn(label: Text('التكلفة')),
+                            if (_visibleColumns['member'] ?? true)
+                              const DataColumn(label: Text('اسم المشترك')),
+                            if (_visibleColumns['drink_name'] ?? true)
+                              const DataColumn(label: Text('المشروب')),
+                            if (_visibleColumns['quantity'] ?? true)
+                              const DataColumn(label: Text('العدد')),
+                            if (_visibleColumns['date'] ?? true)
+                              const DataColumn(label: Text('التاريخ')),
+                            if (_visibleColumns['cost'] ?? true)
+                              const DataColumn(label: Text('التكلفة')),
                           ],
                           rows: filteredDrinks.map((row) {
                             final recId = row['drink_record_id'] as int;
@@ -529,25 +632,31 @@ class _DrinksReportPageState extends State<DrinksReportPage> {
                                       },
                                     ),
                                   ),
-                                DataCell(
-                                  Text(
-                                    _formatMember(row['rank'], row['name']),
-                                    style: textStyle,
+                                if (_visibleColumns['member'] ?? true)
+                                  DataCell(
+                                    Text(
+                                      _formatMember(row['rank'], row['name']),
+                                      style: textStyle,
+                                    ),
                                   ),
-                                ),
-                                DataCell(Text(
-                                    row['drink_name']?.toString() ?? '',
-                                    style: textStyle)),
-                                DataCell(Text('$qty', style: textStyle)),
-                                DataCell(Text(row['date']?.toString() ?? '',
-                                    style: textStyle)),
-                                DataCell(Text('${cost.toAppString()} ج',
-                                    style: textStyle)),
+                                if (_visibleColumns['drink_name'] ?? true)
+                                  DataCell(Text(
+                                      row['drink_name']?.toString() ?? '',
+                                      style: textStyle)),
+                                if (_visibleColumns['quantity'] ?? true)
+                                  DataCell(Text('$qty', style: textStyle)),
+                                if (_visibleColumns['date'] ?? true)
+                                  DataCell(Text(row['date']?.toString() ?? '',
+                                      style: textStyle)),
+                                if (_visibleColumns['cost'] ?? true)
+                                  DataCell(Text('${cost.toAppString()} ج',
+                                      style: textStyle)),
                               ],
                             );
                           }).toList(),
                         ),
                       ),
+                    ],
                     const SizedBox(height: 20),
 
                     // Drinks Quantities summary cards

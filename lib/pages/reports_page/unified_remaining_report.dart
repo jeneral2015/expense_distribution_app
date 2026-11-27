@@ -5,6 +5,7 @@ import '../../utils/background_scaffold.dart';
 import '../../utils/excel_export.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
+import '../../core/widgets/column_visibility_button.dart';
 
 class RemainingReportPage extends StatefulWidget {
   final DatabaseManager db;
@@ -35,11 +36,60 @@ class _RemainingReportPageState extends State<RemainingReportPage> {
 
   bool get isArchived => widget.archiveKeyId != null;
 
+  static const Map<String, String> _tableColumns = {
+    'item_name': 'الصنف',
+    'remaining': 'المتبقي',
+    'price': 'سعر الوحدة',
+    'total_price': 'السعر الإجمالي',
+  };
+
+  late Map<String, bool> _visibleColumns;
+
   @override
   void initState() {
     super.initState();
+    _visibleColumns = Map.fromIterable(_tableColumns.keys, value: (_) => true);
+    _loadColumnSettings();
     _fetchRemainingData();
     searchController.addListener(_applyFilter);
+  }
+
+  Future<void> _loadColumnSettings() async {
+    final saved = await widget.db.getTableColumnSettings('remaining_report');
+    if (saved != null && mounted) {
+      setState(() {
+        for (final k in _tableColumns.keys) {
+          if (saved.containsKey(k)) {
+            _visibleColumns[k] = saved[k]!;
+          }
+        }
+      });
+    }
+  }
+
+  void _onColumnToggled(String key, bool isVisible) {
+    setState(() {
+      _visibleColumns[key] = isVisible;
+    });
+    widget.db.saveTableColumnSettings('remaining_report', _visibleColumns);
+  }
+
+  void _onSelectAllColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('remaining_report', _visibleColumns);
+  }
+
+  void _onResetDefaultColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('remaining_report', _visibleColumns);
   }
 
   @override
@@ -117,19 +167,28 @@ class _RemainingReportPageState extends State<RemainingReportPage> {
         return;
       }
 
-      final columns = [
-        'الصنف',
-        'المتبقي',
-        'سعر الوحدة',
-        'السعر الإجمالي',
-      ];
+      final List<String> columns = [];
+      if (_visibleColumns['item_name'] ?? true) columns.add('الصنف');
+      if (_visibleColumns['remaining'] ?? true) columns.add('المتبقي');
+      if (_visibleColumns['price'] ?? true) columns.add('سعر الوحدة');
+      if (_visibleColumns['total_price'] ?? true) columns.add('السعر الإجمالي');
 
-      final rows = filteredItems.map((row) => [
-            row['item_name']?.toString() ?? '',
-            Formatters.toDouble(row['remaining']),
-            Formatters.toDouble(row['price']),
-            Formatters.toDouble(row['total_price']),
-          ]).toList();
+      final rows = filteredItems.map((row) {
+        final list = <dynamic>[];
+        if (_visibleColumns['item_name'] ?? true) {
+          list.add(row['item_name']?.toString() ?? '');
+        }
+        if (_visibleColumns['remaining'] ?? true) {
+          list.add(Formatters.toDouble(row['remaining']));
+        }
+        if (_visibleColumns['price'] ?? true) {
+          list.add(Formatters.toDouble(row['price']));
+        }
+        if (_visibleColumns['total_price'] ?? true) {
+          list.add(Formatters.toDouble(row['total_price']));
+        }
+        return list;
+      }).toList();
 
       final extraInfo = <String, String>{
         'نوع التقرير': isArchived ? 'تقرير المتبقيات (مؤرشف)' : 'تقرير المتبقيات (الشهر الحالي)',
@@ -141,9 +200,17 @@ class _RemainingReportPageState extends State<RemainingReportPage> {
         extraInfo['الفترة'] = '$startDate إلى $endDate';
       }
 
-      final totals = [
-        ['إجمالي المتبقيات', '', '', totalRemaining],
-      ];
+      final totalsRow = <dynamic>[];
+      for (int i = 0; i < columns.length; i++) {
+        if (i == 0) {
+          totalsRow.add('إجمالي المتبقيات');
+        } else if (i == columns.length - 1 && (_visibleColumns['total_price'] ?? true)) {
+          totalsRow.add(totalRemaining);
+        } else {
+          totalsRow.add('');
+        }
+      }
+      final totals = [totalsRow];
 
       final title = isArchived
           ? 'تقرير_المتبقيات_أرشيف_${widget.archiveKeyId}'
@@ -216,7 +283,30 @@ class _RemainingReportPageState extends State<RemainingReportPage> {
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                       )
-                    else
+                    else ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            ColumnVisibilityButton(
+                              columns: _tableColumns,
+                              visibleColumns: _visibleColumns,
+                              onColumnToggled: _onColumnToggled,
+                              onSelectAll: _onSelectAllColumns,
+                              onResetDefaults: _onResetDefaultColumns,
+                            ),
+                            Text(
+                              'عدد الأصناف: ${filteredItems.length}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                fontFamily: 'Cairo',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
@@ -227,11 +317,15 @@ class _RemainingReportPageState extends State<RemainingReportPage> {
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Cairo',
                           ),
-                          columns: const [
-                            DataColumn(label: Text('الصنف')),
-                            DataColumn(label: Text('المتبقي')),
-                            DataColumn(label: Text('سعر الوحدة')),
-                            DataColumn(label: Text('السعر الإجمالي')),
+                          columns: [
+                            if (_visibleColumns['item_name'] ?? true)
+                              const DataColumn(label: Text('الصنف')),
+                            if (_visibleColumns['remaining'] ?? true)
+                              const DataColumn(label: Text('المتبقي')),
+                            if (_visibleColumns['price'] ?? true)
+                              const DataColumn(label: Text('سعر الوحدة')),
+                            if (_visibleColumns['total_price'] ?? true)
+                              const DataColumn(label: Text('السعر الإجمالي')),
                           ],
                           rows: filteredItems.map((row) {
                             final rem = Formatters.toDouble(row['remaining']);
@@ -240,15 +334,20 @@ class _RemainingReportPageState extends State<RemainingReportPage> {
 
                             return DataRow(
                               cells: [
-                                DataCell(Text(row['item_name']?.toString() ?? '', style: textStyle)),
-                                DataCell(Text(rem.toAppString(), style: textStyle)),
-                                DataCell(Text(price.toAppString(), style: textStyle)),
-                                DataCell(Text(totalPrice.toAppString(), style: textStyle)),
+                                if (_visibleColumns['item_name'] ?? true)
+                                  DataCell(Text(row['item_name']?.toString() ?? '', style: textStyle)),
+                                if (_visibleColumns['remaining'] ?? true)
+                                  DataCell(Text(rem.toAppString(), style: textStyle)),
+                                if (_visibleColumns['price'] ?? true)
+                                  DataCell(Text(price.toAppString(), style: textStyle)),
+                                if (_visibleColumns['total_price'] ?? true)
+                                  DataCell(Text(totalPrice.toAppString(), style: textStyle)),
                               ],
                             );
                           }).toList(),
                         ),
                       ),
+                    ],
                     const SizedBox(height: 24),
 
                     // Summary

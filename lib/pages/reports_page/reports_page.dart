@@ -27,6 +27,7 @@ class ReportsPage extends StatelessWidget {
       },
       child: BackgroundScaffold(
         title: 'التقارير',
+        onBack: () => navigateToMain(),
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20.0),

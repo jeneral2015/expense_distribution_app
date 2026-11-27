@@ -26,6 +26,7 @@ class ViewPage extends StatelessWidget {
       },
       child: BackgroundScaffold(
         title: 'عرض وبحث',
+        onBack: () => navigateToMain(),
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20.0),
@@ -77,6 +78,14 @@ class ViewPage extends StatelessWidget {
                     createButton(
                       text: 'عرض بيانات المشتركين',
                       onPressed: () => context.push('/show_subscribers'),
+                      bgColor: Colors.green[700]!,
+                      width: buttonWidth,
+                      height: buttonHeight,
+                    ),
+                    const SizedBox(height: spacing),
+                    createButton(
+                      text: 'عرض الفواتير',
+                      onPressed: () => context.push('/show_invoices'),
                       bgColor: Colors.green[700]!,
                       width: buttonWidth,
                       height: buttonHeight,

@@ -37,6 +37,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
   bool _isMiscellaneous =
       false; // نثريات (لا تزيد المخزون، تضاف مباشرة للاستهلاك)
   bool _isDrink = false;
+  late Future<List<DropdownMenuItem<String>>> _expenseOptionsFuture;
 
   double _asDouble(dynamic v, [double fallback = 0.0]) =>
       Formatters.toDouble(v, fallback);
@@ -45,6 +46,11 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
   void initState() {
     super.initState();
     widget.db.initializeDatabase();
+    _expenseOptionsFuture = _getExpenseOptions();
+  }
+
+  void _refreshExpenseOptions() {
+    _expenseOptionsFuture = _getExpenseOptions();
   }
 
   @override
@@ -71,6 +77,8 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                 item,
                 textDirection: TextDirection.rtl,
                 textAlign: TextAlign.right,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
                 style: const TextStyle(color: Colors.white),
               ),
             ))
@@ -99,6 +107,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
     setState(() {
       _selectedItemName = item;
       _similarItems = [];
+      _refreshExpenseOptions();
     });
     _newItemNameController.clear();
     Navigator.of(context).pop();
@@ -231,6 +240,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
     setState(() {
       _tempItems.add(newItem);
       _selectedItemName = newItem;
+      _refreshExpenseOptions();
     });
     AppLogger.logInfo('Item "$newItem" added to temp list: $_tempItems');
     _newItemNameController.clear();
@@ -275,13 +285,17 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
 
       // Fetch existing expense data
       final results = await widget.db.fetchAll(
-        'SELECT quantity, price, remaining, consumption, total_price, is_miscellaneous, is_drink, unit FROM expenses WHERE item_name = ?',
+        'SELECT expense_id, quantity, price, remaining, consumption, total_price, is_miscellaneous, is_drink, unit FROM expenses WHERE item_name = ?',
         [itemName],
       );
       AppLogger.logInfo('Fetched existing expense: $results');
 
+      int? currentExpenseId;
+      String? effectiveUnit = unit;
+
       if (results.isNotEmpty) {
         final row = results[0];
+        currentExpenseId = row['expense_id'] as int?;
         final double oldQty =
             _asDouble(row['quantity']); // إجمالي ما تم شراؤه حتى الآن
         final double oldPrice =
@@ -293,6 +307,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
         final double oldTotalSpent =
             _asDouble(row['total_price']); // إجمالي المصروف التراكمي
         final String? oldUnit = row['unit'] as String?;
+        effectiveUnit = unit ?? oldUnit;
 
         final double newQtyCumulative = oldQty + addQty;
         final double newTotalSpent = oldTotalSpent + addTotalPrice;
@@ -314,7 +329,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
               'total_price': newTotalSpent,
               'is_miscellaneous': 1,
               'is_drink': _isDrink ? 1 : 0,
-              'unit': unit ?? oldUnit,
+              'unit': effectiveUnit,
               'date': currentDate,
             },
             where: 'item_name = ?',
@@ -356,7 +371,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
               'total_price': newTotalSpent,
               'is_miscellaneous': 0,
               'is_drink': _isDrink ? 1 : 0,
-              'unit': unit ?? oldUnit,
+              'unit': effectiveUnit,
               'date': currentDate,
             },
             where: 'item_name = ?',
@@ -368,9 +383,10 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
       } else {
         // صنف جديد بالكامل
         final double unitPrice = addTotalPrice / addQty;
+        effectiveUnit = unit;
 
         if (_isMiscellaneous) {
-          await widget.db.database!.insert(
+          currentExpenseId = await widget.db.database!.insert(
             'expenses',
             {
               'item_name': itemName,
@@ -387,7 +403,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
           );
           AppLogger.logInfo('Inserted new (misc) expense for item "$itemName"');
         } else {
-          await widget.db.database!.insert(
+          currentExpenseId = await widget.db.database!.insert(
             'expenses',
             {
               'item_name': itemName,
@@ -412,6 +428,20 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
         });
       }
 
+      // تسجيل حركة الشراء وربطها بالفاتورة تلقائياً حسب توقيت الإدخال
+      final double batchUnitPrice = addTotalPrice / addQty;
+      await widget.db.recordPurchaseTransaction(
+        expenseId: currentExpenseId,
+        itemName: itemName,
+        unit: effectiveUnit,
+        quantity: addQty,
+        unitPrice: batchUnitPrice,
+        totalPrice: addTotalPrice,
+        isMiscellaneous: _isMiscellaneous,
+        isDrink: _isDrink,
+        explicitDate: currentDate,
+      );
+
       _resetForm();
       _showSnackBar('تم الحفظ بنجاح!');
     } catch (e) {
@@ -432,6 +462,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
       _totalPriceController.clear();
       _isMiscellaneous = false;
       _isDrink = false;
+      _refreshExpenseOptions();
     });
   }
 
@@ -462,6 +493,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
       child: BackgroundScaffold(
         title: 'إدخال المشتروات',
         backgroundImagePath: widget.backgroundImagePath,
+        onBack: _handleBack,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final double formWidth = constraints.maxWidth < 650
@@ -476,7 +508,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       FutureBuilder<List<DropdownMenuItem<String>>>(
-                        future: _getExpenseOptions(),
+                        future: _expenseOptionsFuture,
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
                               ConnectionState.waiting) {
@@ -488,13 +520,14 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                               Expanded(
                                 child: DropdownButtonFormField<String>(
                                   value: _selectedItemName,
+                                  isExpanded: true,
                                   alignment: Alignment.centerRight,
+                                  onTap: () => FocusScope.of(context).unfocus(),
                                   decoration: InputDecoration(
-                                    labelText: 'اسم الصنف',
-                                    labelStyle:
-                                        const TextStyle(color: Colors.white),
                                     filled: true,
                                     fillColor: Colors.black.withOpacity(0.7),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 14),
                                     border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -503,6 +536,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                                     'اسم الصنف',
                                     textDirection: TextDirection.rtl,
                                     textAlign: TextAlign.right,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(color: Colors.white),
                                   ),
                                   items: snapshot.data ?? [],
@@ -546,6 +580,8 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                                               alignment: Alignment.centerRight,
                                               child: Text(
                                                 item.value!,
+                                                overflow: TextOverflow.ellipsis,
+                                                maxLines: 1,
                                                 style: const TextStyle(
                                                   color: Colors.white,
                                                 ),
@@ -562,9 +598,13 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                               if (AuthService.instance.canAdd)
                                 createButton(
                                   text: '➕ إضافة صنف',
-                                  onPressed: _openAddItemDialog,
+                                  onPressed: () {
+                                    FocusScope.of(context).unfocus();
+                                    _openAddItemDialog();
+                                  },
                                   bgColor: Colors.blue[700]!,
-                                  width: 150,
+                                  width:
+                                      constraints.maxWidth < 450 ? 120 : 150,
                                   height: 50,
                                 ),
                             ],
@@ -574,12 +614,14 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                       const SizedBox(height: 20),
                       DropdownButtonFormField<String>(
                         value: _selectedUnit,
+                        isExpanded: true,
                         alignment: Alignment.centerRight,
+                        onTap: () => FocusScope.of(context).unfocus(),
                         decoration: InputDecoration(
-                          labelText: 'الوحدة',
-                          labelStyle: const TextStyle(color: Colors.white),
                           filled: true,
                           fillColor: Colors.black.withOpacity(0.7),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 14),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),

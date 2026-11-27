@@ -4,6 +4,20 @@ import '../utils/database.dart';
 import '../utils/logger.dart';
 
 /// مزامنة كاملة للجداول مع Firestore دون تغيير منطق الصفحات.
+class CloudSyncStatus {
+  final bool isCloudNewer;
+  final bool isLocalEmpty;
+  final DateTime? remoteTime;
+  final DateTime? localTime;
+
+  const CloudSyncStatus({
+    required this.isCloudNewer,
+    this.isLocalEmpty = false,
+    this.remoteTime,
+    this.localTime,
+  });
+}
+
 class SyncService {
   SyncService({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -30,6 +44,14 @@ class SyncService {
     'miscellaneous_expenses_archive',
     'miscellaneous_contributions_archive',
     'monthly_totals_archive',
+    'meals_archive',
+    'meal_items_archive',
+    'member_payments',
+    'app_settings',
+    'purchase_invoices',
+    'purchase_invoice_items',
+    'purchase_invoices_archive',
+    'purchase_invoice_items_archive',
   ];
 
   DocumentReference<Map<String, dynamic>> _metaRef(String userId) =>
@@ -45,6 +67,56 @@ class SyncService {
     final ts = snap.data()?['updatedAt'];
     if (ts is Timestamp) return ts.toDate();
     return null;
+  }
+
+  Future<CloudSyncStatus> checkCloudSyncStatus(
+      String userId, DatabaseManager db) async {
+    try {
+      final remoteTime = await getRemoteUpdatedAt(userId);
+      final hasRemote = remoteTime != null || await hasRemoteData(userId);
+      if (!hasRemote) {
+        return const CloudSyncStatus(isCloudNewer: false);
+      }
+
+      final hasLocal = await db.hasLocalData();
+      if (!hasLocal) {
+        // لا توجد بيانات محلية وتوجد بيانات في السحابة -> إظهار التنبيه فوراً
+        return CloudSyncStatus(
+          isCloudNewer: true,
+          isLocalEmpty: true,
+          remoteTime: remoteTime,
+          localTime: null,
+        );
+      }
+
+      final localTime = await db.getLocalRevisionTime();
+      if (localTime == null) {
+        return CloudSyncStatus(
+          isCloudNewer: true,
+          isLocalEmpty: false,
+          remoteTime: remoteTime,
+          localTime: null,
+        );
+      }
+
+      if (remoteTime == null) {
+        return const CloudSyncStatus(isCloudNewer: false);
+      }
+
+      // Check if remote is newer by more than 60 seconds
+      final diff = remoteTime.difference(localTime);
+      final isNewer = diff.inSeconds > 60;
+
+      return CloudSyncStatus(
+        isCloudNewer: isNewer,
+        isLocalEmpty: false,
+        remoteTime: remoteTime,
+        localTime: localTime,
+      );
+    } catch (e) {
+      AppLogger.logError('Error checking cloud sync status: $e');
+      return const CloudSyncStatus(isCloudNewer: false);
+    }
   }
 
   Future<bool> hasRemoteData(String userId) async {

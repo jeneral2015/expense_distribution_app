@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:go_router/go_router.dart';
 import '../firebase_options.dart';
 import '../services/auth_service.dart';
 import '../utils/background_scaffold.dart';
+import '../utils/database.dart';
 
 class SettingsPage extends StatefulWidget {
   final AuthService auth;
@@ -16,6 +18,87 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  int _invoiceWindowMinutes = 30;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final minutes = await DatabaseManager().getInvoiceGroupingWindowMinutes();
+    if (mounted) {
+      setState(() => _invoiceWindowMinutes = minutes);
+    }
+  }
+
+  Future<void> _editInvoiceWindow() async {
+    final controller = TextEditingController(text: _invoiceWindowMinutes.toString());
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('مهلة تجميع الفاتورة التلقائي', style: TextStyle(fontFamily: 'Cairo')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'حدد عدد الدقائق الفاصلة بين كل عملية إدخال والتي تليها لاعتبارهما ضمن نفس الفاتورة تلقائياً:',
+                style: TextStyle(fontSize: 14, fontFamily: 'Cairo'),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'المدة بالدقائق',
+                  suffixText: 'دقيقة',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [10, 15, 20, 30, 45, 60].map((mins) {
+                  return ActionChip(
+                    label: Text('$mins دقيقة', style: const TextStyle(fontSize: 12, fontFamily: 'Cairo')),
+                    onPressed: () => controller.text = mins.toString(),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final val = int.tryParse(controller.text.trim());
+                if (val != null && val > 0) {
+                  Navigator.pop(ctx, val);
+                }
+              },
+              child: const Text('حفظ', style: TextStyle(fontFamily: 'Cairo')),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      await DatabaseManager().setInvoiceGroupingWindowMinutes(result);
+      setState(() => _invoiceWindowMinutes = result);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم ضبط مهلة التجميع على $result دقيقة بنجاح')),
+      );
+    }
+  }
+
   void _showAddOrEditDialog({String? uid, Map<String, dynamic>? currentData}) {
     showDialog(
       context: context,
@@ -83,9 +166,10 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     if (widget.auth.isSubAccount) {
-      return const BackgroundScaffold(
+      return BackgroundScaffold(
         title: 'الإعدادات',
-        child: Center(
+        onBack: () => context.go('/main'),
+        child: const Center(
           child: Text('عذراً، لا تملك الصلاحية لإدارة الحسابات الفرعية.'),
         ),
       );
@@ -93,6 +177,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
     return BackgroundScaffold(
       title: 'إدارة الحسابات والصلاحيات',
+      onBack: () => context.go('/main'),
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Center(
@@ -100,6 +185,64 @@ class _SettingsPageState extends State<SettingsPage> {
             constraints: const BoxConstraints(maxWidth: 800),
             child: Column(
               children: [
+                Card(
+                  margin: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E4C54)
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.receipt_long,
+                              color: Color(0xFF1E4C54), size: 28),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'تجميع بنود الفواتير التلقائي',
+                                style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    fontFamily: 'Cairo'),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'تُجمع الأصناف في فاتورة واحدة إذا تم إدخالها خلال: $_invoiceWindowMinutes دقيقة من البند السابق',
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey.shade700,
+                                    fontFamily: 'Cairo'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: _editInvoiceWindow,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1E4C54),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                          icon: const Icon(Icons.edit, size: 18),
+                          label: const Text('تعديل المدة',
+                              style: TextStyle(fontFamily: 'Cairo')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: Row(
@@ -217,6 +360,7 @@ class _AddOrEditSubAccountDialogState
     'page_input': true,
     'page_view': true,
     'page_distribute': true,
+    'page_payments': true,
     'page_reports': true,
     'page_end_month': true,
     'page_database': true,
@@ -226,6 +370,7 @@ class _AddOrEditSubAccountDialogState
     'page_input': 'إدخال البيانات',
     'page_view': 'عرض وبحث',
     'page_distribute': 'توزيع المصروفات',
+    'page_payments': 'سداد المشتركين',
     'page_reports': 'التقارير',
     'page_end_month': 'تقفيل الشهر',
     'page_database': 'قاعدة البيانات',

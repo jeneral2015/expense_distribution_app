@@ -29,6 +29,7 @@ class EndMonthPage extends StatelessWidget {
       },
       child: BackgroundScaffold(
         title: 'تقفيل الشهر',
+        onBack: () => navigateToMain(),
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20.0),

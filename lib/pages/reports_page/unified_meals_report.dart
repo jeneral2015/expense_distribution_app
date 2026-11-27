@@ -6,6 +6,7 @@ import '../../utils/excel_export.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
 import '../../core/widgets/meal_details_dialog.dart';
+import '../../core/widgets/column_visibility_button.dart';
 import '../../services/auth_service.dart';
 import '../../utils/helpers.dart' as helpers;
 
@@ -50,10 +51,60 @@ class _MealsReportPageState extends State<MealsReportPage> {
 
   bool get isArchived => widget.archiveKeyId != null;
 
+  static const Map<String, String> _tableColumns = {
+    'member': 'اسم المشترك',
+    'meal_type': 'نوع الوجبة',
+    'date': 'التاريخ',
+    'cost': 'التكلفة',
+    'details': 'التفاصيل',
+  };
+
+  late Map<String, bool> _visibleColumns;
+
   @override
   void initState() {
     super.initState();
+    _visibleColumns = Map.fromIterable(_tableColumns.keys, value: (_) => true);
+    _loadColumnSettings();
     _fetchMealsData();
+  }
+
+  Future<void> _loadColumnSettings() async {
+    final saved = await widget.db.getTableColumnSettings('meals_report');
+    if (saved != null && mounted) {
+      setState(() {
+        for (final k in _tableColumns.keys) {
+          if (saved.containsKey(k)) {
+            _visibleColumns[k] = saved[k]!;
+          }
+        }
+      });
+    }
+  }
+
+  void _onColumnToggled(String key, bool isVisible) {
+    setState(() {
+      _visibleColumns[key] = isVisible;
+    });
+    widget.db.saveTableColumnSettings('meals_report', _visibleColumns);
+  }
+
+  void _onSelectAllColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('meals_report', _visibleColumns);
+  }
+
+  void _onResetDefaultColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('meals_report', _visibleColumns);
   }
 
   Future<void> _fetchMealsData() async {
@@ -74,7 +125,7 @@ class _MealsReportPageState extends State<MealsReportPage> {
         const query = '''
           SELECT mr.meal_record_id, m.name, m.rank, mr.meal_type, mr.date, mr.final_cost, mr.meal_id
           FROM meal_records_archive mr
-          JOIN members_archive m ON mr.member_id = m.member_id
+          JOIN members_archive m ON (mr.member_id = m.member_id AND m.archive_key_id = mr.archive_key_id)
           WHERE mr.archive_key_id = ?
           ORDER BY mr.date DESC, mr.meal_record_id DESC
         ''';
@@ -169,6 +220,7 @@ class _MealsReportPageState extends State<MealsReportPage> {
       db: widget.db,
       mealId: row['meal_id'] as int?,
       mealRecordId: row['meal_record_id'] as int?,
+      archiveKeyId: widget.archiveKeyId,
       memberName: _formatMember(row['rank'], row['name']),
       mealType: row['meal_type']?.toString() ?? 'وجبة',
       date: row['date']?.toString() ?? '',
@@ -242,15 +294,28 @@ class _MealsReportPageState extends State<MealsReportPage> {
         return;
       }
 
-      final columns = ['اسم المشترك', 'نوع الوجبة', 'التاريخ', 'التكلفة'];
-      final rows = filteredMeals
-          .map((row) => [
-                _formatMember(row['rank'], row['name']),
-                row['meal_type']?.toString() ?? '',
-                row['date']?.toString() ?? '',
-                Formatters.toDouble(row['final_cost']),
-              ])
-          .toList();
+      final List<String> columns = [];
+      if (_visibleColumns['member'] ?? true) columns.add('اسم المشترك');
+      if (_visibleColumns['meal_type'] ?? true) columns.add('نوع الوجبة');
+      if (_visibleColumns['date'] ?? true) columns.add('التاريخ');
+      if (_visibleColumns['cost'] ?? true) columns.add('التكلفة');
+
+      final rows = filteredMeals.map((row) {
+        final list = <dynamic>[];
+        if (_visibleColumns['member'] ?? true) {
+          list.add(_formatMember(row['rank'], row['name']));
+        }
+        if (_visibleColumns['meal_type'] ?? true) {
+          list.add(row['meal_type']?.toString() ?? '');
+        }
+        if (_visibleColumns['date'] ?? true) {
+          list.add(row['date']?.toString() ?? '');
+        }
+        if (_visibleColumns['cost'] ?? true) {
+          list.add(Formatters.toDouble(row['final_cost']));
+        }
+        return list;
+      }).toList();
 
       final extraInfo = <String, String>{
         'نوع التقرير': isArchived
@@ -506,7 +571,30 @@ class _MealsReportPageState extends State<MealsReportPage> {
                               fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                       )
-                    else
+                    else ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            ColumnVisibilityButton(
+                              columns: _tableColumns,
+                              visibleColumns: _visibleColumns,
+                              onColumnToggled: _onColumnToggled,
+                              onSelectAll: _onSelectAllColumns,
+                              onResetDefaults: _onResetDefaultColumns,
+                            ),
+                            Text(
+                              'عدد الوجبات: ${filteredMeals.length}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                fontFamily: 'Cairo',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
@@ -533,12 +621,17 @@ class _MealsReportPageState extends State<MealsReportPage> {
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Cairo',
                           ),
-                          columns: const [
-                            DataColumn(label: Text('اسم المشترك')),
-                            DataColumn(label: Text('نوع الوجبة')),
-                            DataColumn(label: Text('التاريخ')),
-                            DataColumn(label: Text('التكلفة')),
-                            DataColumn(label: Text('المكونات')),
+                          columns: [
+                            if (_visibleColumns['member'] ?? true)
+                              const DataColumn(label: Text('اسم المشترك')),
+                            if (_visibleColumns['meal_type'] ?? true)
+                              const DataColumn(label: Text('نوع الوجبة')),
+                            if (_visibleColumns['date'] ?? true)
+                              const DataColumn(label: Text('التاريخ')),
+                            if (_visibleColumns['cost'] ?? true)
+                              const DataColumn(label: Text('التكلفة')),
+                            if (_visibleColumns['details'] ?? true)
+                              const DataColumn(label: Text('المكونات')),
                           ],
                           rows: filteredMeals.map((row) {
                             final recId = row['meal_record_id'] as int;
@@ -559,30 +652,35 @@ class _MealsReportPageState extends State<MealsReportPage> {
                                       });
                                     },
                               cells: [
-                                DataCell(
-                                  Text(
-                                    _formatMember(row['rank'], row['name']),
-                                    style: textStyle,
+                                if (_visibleColumns['member'] ?? true)
+                                  DataCell(
+                                    Text(
+                                      _formatMember(row['rank'], row['name']),
+                                      style: textStyle,
+                                    ),
+                                    onTap: () => _showMealDetails(row),
                                   ),
-                                  onTap: () => _showMealDetails(row),
-                                ),
-                                DataCell(
-                                  Text(row['meal_type']?.toString() ?? '',
-                                      style: textStyle),
-                                  onTap: () => _showMealDetails(row),
-                                ),
-                                DataCell(
-                                  Text(row['date']?.toString() ?? '',
-                                      style: textStyle),
-                                  onTap: () => _showMealDetails(row),
-                                ),
-                                DataCell(
-                                  Text('${cost.toAppString()} ج',
-                                      style: textStyle),
-                                  onTap: () => _showMealDetails(row),
-                                ),
-                                DataCell(
-                                  ElevatedButton.icon(
+                                if (_visibleColumns['meal_type'] ?? true)
+                                  DataCell(
+                                    Text(row['meal_type']?.toString() ?? '',
+                                        style: textStyle),
+                                    onTap: () => _showMealDetails(row),
+                                  ),
+                                if (_visibleColumns['date'] ?? true)
+                                  DataCell(
+                                    Text(row['date']?.toString() ?? '',
+                                        style: textStyle),
+                                    onTap: () => _showMealDetails(row),
+                                  ),
+                                if (_visibleColumns['cost'] ?? true)
+                                  DataCell(
+                                    Text('${cost.toAppString()} ج',
+                                        style: textStyle),
+                                    onTap: () => _showMealDetails(row),
+                                  ),
+                                if (_visibleColumns['details'] ?? true)
+                                  DataCell(
+                                    ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.orange.shade50,
                                       foregroundColor: Colors.orange.shade900,
@@ -607,6 +705,7 @@ class _MealsReportPageState extends State<MealsReportPage> {
                           }).toList(),
                         ),
                       ),
+                    ],
                     const SizedBox(height: 20),
 
                     // Meal Counts & Total

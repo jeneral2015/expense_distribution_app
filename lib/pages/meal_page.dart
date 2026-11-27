@@ -6,6 +6,7 @@ import '../utils/background_scaffold.dart';
 import '../utils/undo_manager.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import '../core/constants/app_ranks.dart';
+import '../core/utils/formatters.dart';
 
 class MealPage extends StatefulWidget {
   final DatabaseManager db;
@@ -32,7 +33,10 @@ class _MealPageState extends State<MealPage> {
   late Map<String, int>
       _memberMeals; // Changed from Map<String, bool> to Map<String, int>
   late Map<String, String> _itemUnits;
+  late TextEditingController _itemsSearchController;
   int _currentStep = 0;
+  late Future<List<Map<String, dynamic>>> _mealItemsFuture;
+  late Future<List<Map<String, dynamic>>> _membersFuture;
 
   @override
   void initState() {
@@ -46,11 +50,23 @@ class _MealPageState extends State<MealPage> {
     _miscVar = false;
     _memberMeals = {};
     _itemUnits = {};
+    _itemsSearchController = TextEditingController();
+    _mealItemsFuture = _fetchMealItems();
+    _membersFuture = _fetchMembers();
   }
+
+  Future<List<Map<String, dynamic>>> _fetchMealItems() => widget.db.fetchAll(
+        'SELECT item_name, unit, remaining, price FROM expenses WHERE is_drink = 0 AND is_miscellaneous = 0 AND remaining > 0',
+      );
+
+  Future<List<Map<String, dynamic>>> _fetchMembers() => widget.db.fetchAll(
+        'SELECT member_id, rank, rank || \' \' || name AS display_name FROM members ORDER BY ${AppRanks.sqlRankOrder('rank')}',
+      );
 
   @override
   void dispose() {
     _dateController.dispose();
+    _itemsSearchController.dispose();
     _mealQuantities.forEach((_, controller) => controller.dispose());
     _itemUnits.clear();
     super.dispose();
@@ -219,6 +235,7 @@ class _MealPageState extends State<MealPage> {
         _miscVar = false;
         _memberMeals.clear();
         _itemUnits.clear();
+        _mealItemsFuture = _fetchMealItems();
       });
     } catch (e) {
       debugPrint('خطأ أثناء حفظ المأكولات: $e');
@@ -291,17 +308,6 @@ class _MealPageState extends State<MealPage> {
     );
   }
 
-  String _formatRemaining(dynamic remaining) {
-    if (remaining == null) return '0';
-    final double val = (remaining is num)
-        ? remaining.toDouble()
-        : (double.tryParse(remaining.toString()) ?? 0.0);
-    if (val == val.roundToDouble()) {
-      return val.toInt().toString();
-    }
-    return val.toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '');
-  }
-
   Widget _buildItemsList(List<Map<String, dynamic>> items) {
     for (var row in items) {
       final name = row['item_name'] as String?;
@@ -311,114 +317,313 @@ class _MealPageState extends State<MealPage> {
       }
     }
     return StatefulBuilder(
-      builder: (context, setState) {
-        final double listWidth = MediaQuery.of(context).size.width < 600
-            ? MediaQuery.of(context).size.width * 0.90
-            : 550.0;
+      builder: (context, setLocalState) {
+        final double listWidth = MediaQuery.of(context).size.width < 650
+            ? MediaQuery.of(context).size.width * 0.95
+            : 600.0;
+
+        final query = _itemsSearchController.text.trim().toLowerCase();
+        final filteredItems = query.isEmpty
+            ? items
+            : items.where((it) {
+                final name = (it['item_name'] as String? ?? '').toLowerCase();
+                return name.contains(query);
+              }).toList();
+
+        final bool showMisc = query.isEmpty ||
+            'مصاريف أخرى'.contains(query) ||
+            'نثريات'.contains(query);
+
+        final int selectedCount =
+            _selectedMeals.values.where((v) => v).length + (_miscVar ? 1 : 0);
+
         return Center(
           child: SizedBox(
             width: listWidth,
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.7),
-                borderRadius: BorderRadius.circular(10),
+                color: Colors.black.withValues(alpha: 0.75),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 10,
+                    offset: Offset(0, 4),
+                  ),
+                ],
               ),
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(16),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ...items.map((row) {
-                    final String itemName = row['item_name'] as String;
-                    final String unit = (row['unit'] as String?)?.trim() ?? '';
-                    final String remainingStr =
-                        _formatRemaining(row['remaining']);
-                    final bool isSelected = _selectedMeals[itemName] ?? false;
-                    return Container(
-                      margin: const EdgeInsets.symmetric(vertical: 2.0),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? Colors.white.withOpacity(0.1)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
+                  const Text(
+                    'اختيار مكونات الوجبة من المخزن',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Cairo',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'حدد الأصناف المراد استهلاكها لإعداد هذه الوجبة',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      fontFamily: 'Cairo',
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Search Bar
+                  TextField(
+                    controller: _itemsSearchController,
+                    style: const TextStyle(
+                        color: Colors.white, fontFamily: 'Cairo'),
+                    decoration: InputDecoration(
+                      hintText: 'بحث عن صنف...',
+                      hintStyle: const TextStyle(
+                          color: Colors.white54, fontFamily: 'Cairo'),
+                      prefixIcon: const Icon(Icons.search, color: Colors.green),
+                      suffixIcon: _itemsSearchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear,
+                                  color: Colors.white70),
+                              onPressed: () {
+                                _itemsSearchController.clear();
+                                setLocalState(() {});
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: Colors.white.withValues(alpha: 0.12),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide.none,
                       ),
-                      child: CheckboxListTile(
-                        title: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
+                    ),
+                    onChanged: (_) => setLocalState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Quick Actions Row
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () {
+                          setLocalState(() {
+                            for (var it in filteredItems) {
+                              final name = it['item_name'] as String;
+                              _selectedMeals[name] = true;
+                            }
+                          });
+                        },
+                        icon: const Icon(Icons.select_all,
+                            size: 18, color: Colors.greenAccent),
+                        label: const Text('تحديد الكل',
+                            style: TextStyle(
+                                color: Colors.greenAccent,
+                                fontFamily: 'Cairo')),
+                      ),
+                      Text(
+                        'تم اختيار: $selectedCount',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'Cairo'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          setLocalState(() {
+                            _selectedMeals.clear();
+                            _miscVar = false;
+                          });
+                        },
+                        icon: const Icon(Icons.clear_all,
+                            size: 18, color: Colors.redAccent),
+                        label: const Text('إلغاء التحديد',
+                            style: TextStyle(
+                                color: Colors.redAccent, fontFamily: 'Cairo')),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+
+                  // List of items
+                  if (filteredItems.isEmpty && !showMisc)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 30),
+                      child: Text(
+                        'لا توجد أصناف متوفرة مطابقة للبحث بالمخزن',
+                        style: TextStyle(
+                            color: Colors.white70, fontFamily: 'Cairo'),
+                        textAlign: TextAlign.center,
+                      ),
+                    )
+                  else
+                    Column(
+                      children: [
+                        ...filteredItems.map((row) {
+                          final String itemName = row['item_name'] as String;
+                          final String unit =
+                              (row['unit'] as String?)?.trim() ?? '';
+                          final double remaining =
+                              Formatters.toDouble(row['remaining']);
+                          final double price =
+                              Formatters.toDouble(row['price']);
+                          final bool isSelected =
+                              _selectedMeals[itemName] ?? false;
+
+                          return Container(
+                            margin: const EdgeInsets.symmetric(vertical: 4.0),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? Colors.green.withValues(alpha: 0.2)
+                                  : Colors.white.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? Colors.green.shade400
+                                    : Colors.white12,
+                                width: isSelected ? 1.5 : 1.0,
+                              ),
+                            ),
+                            child: CheckboxListTile(
+                              value: isSelected,
+                              activeColor: Colors.green[700],
+                              checkColor: Colors.white,
+                              fillColor: WidgetStateProperty.resolveWith<Color>(
+                                  (states) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return Colors.green[700]!;
+                                }
+                                return Colors.transparent;
+                              }),
+                              side: BorderSide(
+                                color: isSelected
+                                    ? Colors.green[700]!
+                                    : Colors.white,
+                                width: 2,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 2),
+                              title: Text(
                                 itemName,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.white24),
-                              ),
-                              child: Text(
-                                'المتبقي: $remainingStr${unit.isNotEmpty ? " $unit" : ""}',
-                                style: const TextStyle(
-                                  color: Color(0xFFFFD54F),
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+                                  fontSize: 15,
+                                  fontFamily: 'Cairo',
                                 ),
                               ),
+                              subtitle: Row(
+                                children: [
+                                  if (price > 0) ...[
+                                    Text(
+                                      'السعر: ${price.toStringAsFixed(2)} ج.م',
+                                      style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 12,
+                                          fontFamily: 'Cairo'),
+                                    ),
+                                    const SizedBox(width: 12),
+                                  ],
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.amber.withValues(alpha: 0.2),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      'المتبقي: ${remaining.toStringAsFixed(remaining.truncateToDouble() == remaining ? 0 : 2)}${unit.isNotEmpty ? " $unit" : ""}',
+                                      style: const TextStyle(
+                                        color: Color(0xFFFFD54F),
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                        fontFamily: 'Cairo',
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              onChanged: (bool? val) {
+                                setLocalState(() {
+                                  _selectedMeals[itemName] = val ?? false;
+                                });
+                              },
                             ),
-                          ],
-                        ),
-                        value: isSelected,
-                        onChanged: (bool? value) {
-                          setState(() {
-                            _selectedMeals[itemName] = value ?? false;
-                          });
-                        },
-                        controlAffinity: ListTileControlAffinity.leading,
-                        activeColor: Colors.green,
-                        checkColor: Colors.white,
-                        side: const BorderSide(color: Colors.white, width: 2),
-                        tileColor: Colors.transparent,
-                      ),
-                    );
-                  }).toList(),
-                  // مصاريف أخرى
-                  Container(
-                    margin: const EdgeInsets.symmetric(vertical: 2.0),
-                    decoration: BoxDecoration(
-                      color: _miscVar
-                          ? Colors.white.withOpacity(0.1)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
+                          );
+                        }),
+
+                        // بطاقة مصاريف أخرى
+                        if (showMisc)
+                          Container(
+                            margin: const EdgeInsets.symmetric(vertical: 4.0),
+                            decoration: BoxDecoration(
+                              color: _miscVar
+                                  ? Colors.green.withValues(alpha: 0.2)
+                                  : Colors.white.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: _miscVar
+                                    ? Colors.green.shade400
+                                    : Colors.white12,
+                                width: _miscVar ? 1.5 : 1.0,
+                              ),
+                            ),
+                            child: CheckboxListTile(
+                              value: _miscVar,
+                              activeColor: Colors.green[700],
+                              checkColor: Colors.white,
+                              fillColor: WidgetStateProperty.resolveWith<Color>(
+                                  (states) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return Colors.green[700]!;
+                                }
+                                return Colors.transparent;
+                              }),
+                              side: BorderSide(
+                                color: _miscVar
+                                    ? Colors.green[700]!
+                                    : Colors.white,
+                                width: 2,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 2),
+                              title: const Text(
+                                'مصاريف أخرى (نثريات)',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                  fontFamily: 'Cairo',
+                                ),
+                              ),
+                              subtitle: const Text(
+                                'إضافة تكلفة نقدية مباشرة للوجبة',
+                                style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                    fontFamily: 'Cairo'),
+                              ),
+                              onChanged: (bool? val) {
+                                setLocalState(() {
+                                  _miscVar = val ?? false;
+                                });
+                              },
+                            ),
+                          ),
+                      ],
                     ),
-                    child: CheckboxListTile(
-                      title: const Text(
-                        'مصاريف أخرى',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      value: _miscVar,
-                      onChanged: (bool? value) {
-                        setState(() {
-                          _miscVar = value ?? false;
-                        });
-                      },
-                      controlAffinity: ListTileControlAffinity.leading,
-                      activeColor: Colors.green,
-                      checkColor: Colors.white,
-                      side: const BorderSide(color: Colors.white, width: 2),
-                      tileColor: Colors.transparent,
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -676,9 +881,7 @@ class _MealPageState extends State<MealPage> {
     } else if (_currentStep == 1) {
       return [
         FutureBuilder<List<Map<String, dynamic>>>(
-          future: widget.db.fetchAll(
-            'SELECT item_name, unit, remaining FROM expenses WHERE is_drink = 0 AND is_miscellaneous = 0 AND remaining > 0',
-          ),
+          future: _mealItemsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -931,9 +1134,7 @@ class _MealPageState extends State<MealPage> {
     } else if (_currentStep == 3) {
       return [
         FutureBuilder<List<Map<String, dynamic>>>(
-          future: widget.db.fetchAll(
-            'SELECT member_id, rank, rank || \' \' || name AS display_name FROM members ORDER BY ${AppRanks.sqlRankOrder('rank')}',
-          ),
+          future: _membersFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -980,17 +1181,26 @@ class _MealPageState extends State<MealPage> {
     return [];
   }
 
+  void _handleBack() {
+    if (_currentStep > 0) {
+      setState(() => _currentStep--);
+    } else {
+      widget.navigateToDistribute_expenses();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
       onPopInvoked: (bool didPop) {
         if (didPop) return;
-        widget.navigateToDistribute_expenses();
+        _handleBack();
       },
       child: BackgroundScaffold(
         title: 'توزيع الوجبات',
         backgroundImagePath: widget.backgroundImagePath,
+        onBack: _handleBack,
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(

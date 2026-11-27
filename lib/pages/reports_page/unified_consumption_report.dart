@@ -6,6 +6,7 @@ import '../../utils/excel_export.dart';
 import '../../core/constants/app_ranks.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/snackbar_utils.dart';
+import '../../core/widgets/column_visibility_button.dart';
 
 class ConsumptionReportPage extends StatefulWidget {
   final DatabaseManager db;
@@ -30,8 +31,11 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
   double totalDrinks = 0.0;
   double totalMisc = 0.0;
   double totalConsumption = 0.0;
+  double totalCarriedOver = 0.0;
   double totalContributions = 0.0;
   double totalRemainingInventory = 0.0;
+  double openingCash = 0.0;
+  double collectedPayments = 0.0;
   double totalRemainingCash = 0.0;
 
   bool _loading = true;
@@ -41,10 +45,66 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
 
   bool get isArchived => widget.archiveKeyId != null;
 
+  static const Map<String, String> _tableColumns = {
+    'index': 'المسلسل',
+    'rank': 'الرتبة',
+    'name': 'الاسم',
+    'meals': 'الوجبات',
+    'drinks': 'المشروبات',
+    'misc': 'النثريات',
+    'consumption': 'الاستهلاك',
+    'carried_over': 'المرحل',
+    'total_consumption': 'إجمالي الاستهلاك',
+    'contribution': 'المساهمات',
+    'remaining': 'المتبقي',
+  };
+
+  late Map<String, bool> _visibleColumns;
+
   @override
   void initState() {
     super.initState();
+    _visibleColumns = Map.fromIterable(_tableColumns.keys, value: (_) => true);
+    _loadColumnSettings();
     _fetchConsumptionData();
+  }
+
+  Future<void> _loadColumnSettings() async {
+    final saved = await widget.db.getTableColumnSettings('consumption_report');
+    if (saved != null && mounted) {
+      setState(() {
+        for (final k in _tableColumns.keys) {
+          if (saved.containsKey(k)) {
+            _visibleColumns[k] = saved[k]!;
+          }
+        }
+      });
+    }
+  }
+
+  void _onColumnToggled(String key, bool isVisible) {
+    setState(() {
+      _visibleColumns[key] = isVisible;
+    });
+    widget.db.saveTableColumnSettings('consumption_report', _visibleColumns);
+  }
+
+  void _onSelectAllColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('consumption_report', _visibleColumns);
+  }
+
+  void _onResetDefaultColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings('consumption_report', _visibleColumns);
   }
 
   Future<void> _fetchConsumptionData() async {
@@ -70,8 +130,10 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
             COALESCE(csa.total_drinks, 0) AS total_drinks,
             COALESCE(csa.total_miscellaneous, 0) AS total_miscellaneous,
             COALESCE(csa.total_consumption, 0) AS total_consumption,
+            COALESCE(csa.carried_over, 0) AS carried_over,
+            COALESCE(csa.total_consumption_with_carried, (COALESCE(csa.total_consumption, 0) + COALESCE(csa.carried_over, 0))) AS total_consumption_with_carried,
             COALESCE(csa.total_contribution, 0) AS total_contribution,
-            COALESCE(csa.remaining_cash, 0) AS remaining_cash
+            COALESCE(csa.remaining_cash, (COALESCE(csa.total_contribution, 0) - (COALESCE(csa.total_consumption, 0) + COALESCE(csa.carried_over, 0)))) AS remaining_cash
           FROM closure_summary_archive csa
           JOIN members_archive m ON csa.member_id = m.member_id
           WHERE csa.archive_key_id = ? AND m.archive_key_id = ?
@@ -112,8 +174,10 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
                  COALESCE(dt.drink_cost, 0) as total_drinks,
                  COALESCE(mct.misc_cost, 0) as total_miscellaneous,
                  (COALESCE(mt.meal_cost, 0) + COALESCE(dt.drink_cost, 0) + COALESCE(mct.misc_cost, 0)) as total_consumption,
+                 COALESCE(m.carried_over, 0) as carried_over,
+                 ((COALESCE(mt.meal_cost, 0) + COALESCE(dt.drink_cost, 0) + COALESCE(mct.misc_cost, 0)) + COALESCE(m.carried_over, 0)) as total_consumption_with_carried,
                  COALESCE(m.contribution, 0) as total_contribution,
-                 (COALESCE(m.contribution, 0) - (COALESCE(mt.meal_cost, 0) + COALESCE(dt.drink_cost, 0) + COALESCE(mct.misc_cost, 0))) as remaining_cash
+                 (COALESCE(m.contribution, 0) - ((COALESCE(mt.meal_cost, 0) + COALESCE(dt.drink_cost, 0) + COALESCE(mct.misc_cost, 0)) + COALESCE(m.carried_over, 0))) as remaining_cash
           FROM members m
           LEFT JOIN MealTotals mt ON m.member_id = mt.member_id
           LEFT JOIN DrinkTotals dt ON m.member_id = dt.member_id
@@ -217,10 +281,31 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
       }
 
       totalConsumption = totalMeals + totalDrinks + totalMisc;
+      totalCarriedOver = summaryList.fold(
+          0.0, (s, i) => s + Formatters.toDouble(i['carried_over']));
       totalContributions = summaryList.fold(
           0.0, (s, i) => s + Formatters.toDouble(i['total_contribution']));
-      totalRemainingCash =
-          totalContributions - (totalConsumption + totalRemainingInventory);
+
+      if (isArchived) {
+        final totalArch = await widget.db.fetchAll(
+          'SELECT total_carried_over, remaining_cash FROM monthly_totals_archive WHERE archive_key_id = ?',
+          [widget.archiveKeyId],
+        );
+        if (totalArch.isNotEmpty) {
+          if (totalArch.first['total_carried_over'] != null) {
+            totalCarriedOver =
+                Formatters.toDouble(totalArch.first['total_carried_over']);
+          }
+          totalRemainingCash =
+              Formatters.toDouble(totalArch.first['remaining_cash']);
+        } else {
+          totalRemainingCash = totalContributions -
+              (totalConsumption + totalRemainingInventory + totalCarriedOver);
+        }
+      } else {
+        totalRemainingCash = totalContributions -
+            (totalConsumption + totalRemainingInventory + totalCarriedOver);
+      }
     } catch (e) {
       if (mounted) {
         showAppSnackBar(context, 'خطأ أثناء جلب ملخص الاستهلاك: $e',
@@ -238,32 +323,34 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
         return;
       }
 
-      final columns = [
-        'المسلسل',
-        'الرتبة',
-        'الاسم',
-        'الوجبات',
-        'المشروبات',
-        'النثريات',
-        'الاستهلاك',
-        'المساهمات',
-        'المتبقي',
-      ];
+      final List<String> columns = [];
+      for (final entry in _tableColumns.entries) {
+        if (_visibleColumns[entry.key] ?? true) {
+          columns.add(entry.value);
+        }
+      }
 
       final rows = summaryList.asMap().entries.map((entry) {
         final index = entry.key + 1;
         final row = entry.value;
-        return [
-          index,
-          row['rank']?.toString() ?? '',
-          row['name']?.toString() ?? '',
-          Formatters.toDouble(row['total_meals']),
-          Formatters.toDouble(row['total_drinks']),
-          Formatters.toDouble(row['total_miscellaneous']),
-          Formatters.toDouble(row['total_consumption']),
-          Formatters.toDouble(row['total_contribution']),
-          Formatters.toDouble(row['remaining_cash']),
-        ];
+        final cellMap = <String, dynamic>{
+          'index': index,
+          'rank': row['rank']?.toString() ?? '',
+          'name': row['name']?.toString() ?? '',
+          'meals': Formatters.toDouble(row['total_meals']),
+          'drinks': Formatters.toDouble(row['total_drinks']),
+          'misc': Formatters.toDouble(row['total_miscellaneous']),
+          'consumption': Formatters.toDouble(row['total_consumption']),
+          'carried_over': Formatters.toDouble(row['carried_over']),
+          'total_consumption':
+              Formatters.toDouble(row['total_consumption_with_carried']),
+          'contribution': Formatters.toDouble(row['total_contribution']),
+          'remaining': Formatters.toDouble(row['remaining_cash']),
+        };
+        return _tableColumns.keys
+            .where((k) => _visibleColumns[k] ?? true)
+            .map((k) => cellMap[k])
+            .toList();
       }).toList();
 
       final extraInfo = <String, String>{
@@ -273,9 +360,11 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
         'تاريخ التصدير': DateTime.now().toString().substring(0, 19),
         'إجمالي المساهمات': '${totalContributions.toAppString()} ج.م',
         'إجمالي الاستهلاك': '${totalConsumption.toAppString()} ج.م',
+        'إجمالي المرحل غير المسدد': '${totalCarriedOver.toAppString()} ج.م',
         'إجمالي النثريات': '${totalMisc.toAppString()} ج.م',
-        'إجمالي المتبقيات': '${totalRemainingInventory.toAppString()} ج.م',
-        'صافي النقدية المتبقية': '${totalRemainingCash.toAppString()} ج.م',
+        'إجمالي المتبقيات (المخزون)':
+            '${totalRemainingInventory.toAppString()} ج.م',
+        'صافي النقدية الموجودة': '${totalRemainingCash.toAppString()} ج.م',
       };
 
       if (isArchived && archiveName.isNotEmpty) {
@@ -295,6 +384,8 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
           totalDrinks,
           totalMisc,
           totalConsumption,
+          totalCarriedOver,
+          totalConsumption + totalCarriedOver,
           totalContributions,
           memberRemainingTotal,
         ],
@@ -307,10 +398,14 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
           '',
           '',
           '',
+          '',
+          '',
           totalRemainingInventory,
         ],
         [
-          'صافي النقدية المتبقية (النهائي)',
+          'صافي النقدية الموجودة (النهائي)',
+          '',
+          '',
           '',
           '',
           '',
@@ -372,7 +467,30 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
                               fontSize: 16, fontWeight: FontWeight.bold),
                         ),
                       )
-                    else
+                    else ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            ColumnVisibilityButton(
+                              columns: _tableColumns,
+                              visibleColumns: _visibleColumns,
+                              onColumnToggled: _onColumnToggled,
+                              onSelectAll: _onSelectAllColumns,
+                              onResetDefaults: _onResetDefaultColumns,
+                            ),
+                            Text(
+                              'عدد المشتركين: ${summaryList.length}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                fontFamily: 'Cairo',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
@@ -387,69 +505,125 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
                             fontFamily: 'Cairo',
                             fontSize: 13,
                           ),
-                          columns: const [
-                            DataColumn(label: Text('المسلسل')),
-                            DataColumn(label: Text('الرتبة')),
-                            DataColumn(label: Text('الاسم')),
-                            DataColumn(label: Text('الوجبات')),
-                            DataColumn(label: Text('المشروبات')),
-                            DataColumn(label: Text('النثريات')),
-                            DataColumn(label: Text('الاستهلاك')),
-                            DataColumn(label: Text('المساهمات')),
-                            DataColumn(label: Text('المتبقي')),
+                          columns: [
+                            if (_visibleColumns['index'] ?? true)
+                              const DataColumn(label: Text('المسلسل')),
+                            if (_visibleColumns['rank'] ?? true)
+                              const DataColumn(label: Text('الرتبة')),
+                            if (_visibleColumns['name'] ?? true)
+                              const DataColumn(label: Text('الاسم')),
+                            if (_visibleColumns['meals'] ?? true)
+                              const DataColumn(label: Text('الوجبات')),
+                            if (_visibleColumns['drinks'] ?? true)
+                              const DataColumn(label: Text('المشروبات')),
+                            if (_visibleColumns['misc'] ?? true)
+                              const DataColumn(label: Text('النثريات')),
+                            if (_visibleColumns['consumption'] ?? true)
+                              const DataColumn(label: Text('الاستهلاك')),
+                            if (_visibleColumns['carried_over'] ?? true)
+                              const DataColumn(label: Text('المرحل')),
+                            if (_visibleColumns['total_consumption'] ?? true)
+                              const DataColumn(label: Text('إجمالي الاستهلاك')),
+                            if (_visibleColumns['contribution'] ?? true)
+                              const DataColumn(label: Text('المساهمات')),
+                            if (_visibleColumns['remaining'] ?? true)
+                              const DataColumn(label: Text('المتبقي')),
                           ],
                           rows: summaryList.asMap().entries.map((entry) {
                             final idx = entry.key + 1;
                             final row = entry.value;
                             final rem =
                                 Formatters.toDouble(row['remaining_cash']);
+                            final carried =
+                                Formatters.toDouble(row['carried_over']);
+                            final totWithCarried = Formatters.toDouble(
+                                row['total_consumption_with_carried']);
 
                             return DataRow(
                               cells: [
-                                DataCell(Center(
-                                    child: Text('$idx', style: textStyle))),
-                                DataCell(Text(row['rank']?.toString() ?? '',
-                                    style: textStyle)),
-                                DataCell(Text(row['name']?.toString() ?? '',
-                                    style: textStyle)),
-                                DataCell(Text(
-                                    Formatters.toDouble(row['total_meals'])
-                                        .toAppString(),
-                                    style: textStyle)),
-                                DataCell(Text(
-                                    Formatters.toDouble(row['total_drinks'])
-                                        .toAppString(),
-                                    style: textStyle)),
-                                DataCell(Text(
+                                if (_visibleColumns['index'] ?? true)
+                                  DataCell(Center(
+                                      child: Text('$idx', style: textStyle))),
+                                if (_visibleColumns['rank'] ?? true)
+                                  DataCell(Text(row['rank']?.toString() ?? '',
+                                      style: textStyle)),
+                                if (_visibleColumns['name'] ?? true)
+                                  DataCell(Text(row['name']?.toString() ?? '',
+                                      style: textStyle)),
+                                if (_visibleColumns['meals'] ?? true)
+                                  DataCell(Text(
+                                      Formatters.toDouble(row['total_meals'])
+                                          .toAppString(),
+                                      style: textStyle)),
+                                if (_visibleColumns['drinks'] ?? true)
+                                  DataCell(Text(
+                                      Formatters.toDouble(row['total_drinks'])
+                                          .toAppString(),
+                                      style: textStyle)),
+                                if (_visibleColumns['misc'] ?? true)
+                                  DataCell(Text(
+                                      Formatters.toDouble(
+                                              row['total_miscellaneous'])
+                                          .toAppString(),
+                                      style: textStyle)),
+                                if (_visibleColumns['consumption'] ?? true)
+                                  DataCell(Text(
                                     Formatters.toDouble(
-                                            row['total_miscellaneous'])
+                                            row['total_consumption'])
                                         .toAppString(),
-                                    style: textStyle)),
-                                DataCell(Text(
-                                  Formatters.toDouble(row['total_consumption'])
-                                      .toAppString(),
-                                  style: textStyle.copyWith(
-                                      fontWeight: FontWeight.bold),
-                                )),
-                                DataCell(Text(
-                                    Formatters.toDouble(
-                                            row['total_contribution'])
-                                        .toAppString(),
-                                    style: textStyle)),
-                                DataCell(Text(
-                                  rem.toAppString(),
-                                  style: textStyle.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: rem < 0
-                                        ? Colors.red[800]
-                                        : Colors.green[800],
+                                    style: textStyle.copyWith(
+                                        fontWeight: FontWeight.bold),
+                                  )),
+                                if (_visibleColumns['carried_over'] ?? true)
+                                  DataCell(
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: carried > 0
+                                            ? Colors.orange.shade50
+                                            : null,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        carried.toAppString(),
+                                        style: textStyle.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: carried > 0
+                                              ? Colors.deepOrange.shade900
+                                              : null,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                )),
+                                if (_visibleColumns['total_consumption'] ?? true)
+                                  DataCell(Text(
+                                    totWithCarried.toAppString(),
+                                    style: textStyle.copyWith(
+                                        fontWeight: FontWeight.bold),
+                                  )),
+                                if (_visibleColumns['contribution'] ?? true)
+                                  DataCell(Text(
+                                      Formatters.toDouble(
+                                              row['total_contribution'])
+                                          .toAppString(),
+                                      style: textStyle)),
+                                if (_visibleColumns['remaining'] ?? true)
+                                  DataCell(Text(
+                                    rem.toAppString(),
+                                    style: textStyle.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      color: rem < 0
+                                          ? Colors.red[800]
+                                          : Colors.green[800],
+                                    ),
+                                  )),
                               ],
                             );
                           }).toList(),
                         ),
                       ),
+                    ],
                     Container(
                       margin: const EdgeInsets.only(top: 12),
                       padding: const EdgeInsets.symmetric(
@@ -495,12 +669,14 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
                             'إجمالي النثريات', totalMisc, Colors.orange),
                         _buildMetricBox('إجمالي الاستهلاك', totalConsumption,
                             Colors.indigo),
+                        _buildMetricBox('إجمالي المرحل (غير المسدد)',
+                            totalCarriedOver, Colors.deepOrange),
                         _buildMetricBox('إجمالي المساهمات', totalContributions,
-                            Colors.blue),
-                        _buildMetricBox('إجمالي المتبقيات',
+                            Colors.blueGrey),
+                        _buildMetricBox('إجمالي المتبقيات (المخزون)',
                             totalRemainingInventory, Colors.purple),
                         _buildMetricBox(
-                          'صافي النقدية المتبقية',
+                          'صافي النقدية الموجودة',
                           totalRemainingCash,
                           totalRemainingCash < 0 ? Colors.red : Colors.green,
                         ),

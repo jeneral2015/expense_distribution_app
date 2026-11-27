@@ -15,11 +15,14 @@ import 'pages/input_subscribers.dart';
 import 'pages/main_page.dart';
 import 'pages/manage_records.dart';
 import 'pages/meal_page.dart';
+import 'pages/member_payments/pages/payments_management_page.dart';
 import 'pages/reports_page/reports_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/show_expenses.dart';
 import 'pages/show_subscribers.dart';
+import 'pages/transfer_to_misc_page.dart';
 import 'pages/view_page.dart';
+import 'pages/invoices/show_invoices.dart';
 import 'services/auth_service.dart';
 import 'services/sync_service.dart';
 import 'theme/app_theme.dart';
@@ -141,7 +144,8 @@ class _ExpensesAppState extends State<ExpensesApp> {
         ),
         GoRoute(
           path: '/main',
-          builder: (context, state) => MainScreen(db: db, auth: auth),
+          builder: (context, state) =>
+              MainScreen(db: db, auth: auth, sync: widget.sync),
         ),
         GoRoute(
           path: '/input',
@@ -178,6 +182,14 @@ class _ExpensesAppState extends State<ExpensesApp> {
         GoRoute(
           path: '/show_subscribers',
           builder: (context, state) => ShowSubscribersPage(
+            db: db,
+            navigateToView: () => context.go('/view'),
+            backgroundImagePath: 'assets/3.jpg',
+          ),
+        ),
+        GoRoute(
+          path: '/show_invoices',
+          builder: (context, state) => ShowInvoicesPage(
             db: db,
             navigateToView: () => context.go('/view'),
             backgroundImagePath: 'assets/3.jpg',
@@ -222,6 +234,19 @@ class _ExpensesAppState extends State<ExpensesApp> {
                 context.go('/distribute_expenses'),
             backgroundImagePath: 'assets/3.jpg',
           ),
+        ),
+        GoRoute(
+          path: '/add_misc',
+          builder: (context, state) => TransferToMiscPage(
+            db: db,
+            navigateToDistributeExpenses: () =>
+                context.go('/distribute_expenses'),
+            backgroundImagePath: 'assets/3.jpg',
+          ),
+        ),
+        GoRoute(
+          path: '/payments',
+          builder: (context, state) => PaymentsManagementPage(db: db),
         ),
         GoRoute(
           path: '/reports',
@@ -280,15 +305,21 @@ class _ExpensesAppState extends State<ExpensesApp> {
 class MainScreen extends StatelessWidget {
   final DatabaseManager db;
   final AuthService auth;
+  final SyncService sync;
 
-  const MainScreen({super.key, required this.db, required this.auth});
+  const MainScreen({
+    super.key,
+    required this.db,
+    required this.auth,
+    required this.sync,
+  });
 
   @override
   Widget build(BuildContext context) {
     return BackgroundScaffold(
       backgroundImagePath: 'assets/3.jpg',
       showAppBar: false,
-      child: MainPage(db: db, auth: auth),
+      child: MainPage(db: db, auth: auth, sync: sync),
     );
   }
 }

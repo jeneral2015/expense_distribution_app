@@ -8,6 +8,7 @@ import '../unified_meals_report.dart';
 import '../unified_drinks_report.dart';
 import '../unified_consumption_report.dart';
 import '../unified_member_consumption_report.dart';
+import '../../invoices/show_invoices.dart';
 
 class ArchivedDataPage extends StatelessWidget {
   final DatabaseManager db;
@@ -111,6 +112,20 @@ class ArchivedDataPage extends StatelessWidget {
                           db: db, archiveKeyId: archiveKeyId),
                     ),
                     bgColor: Colors.blue[700]!,
+                    width: buttonWidth,
+                  ),
+                  createButton(
+                    text: 'فواتير الفترة',
+                    onPressed: () => _pushPage(
+                      context,
+                      ShowInvoicesPage(
+                        db: db,
+                        isArchived: true,
+                        archiveKeyId: archiveKeyId,
+                        navigateToView: () => Navigator.pop(context),
+                      ),
+                    ),
+                    bgColor: Colors.green[700]!,
                     width: buttonWidth,
                   ),
                 ],

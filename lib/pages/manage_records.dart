@@ -44,6 +44,7 @@ class _ManageRecordsPageState extends State<ManageRecordsPage> {
       },
       child: BackgroundScaffold(
         title: 'إدارة السجلات',
+        onBack: () => context.go('/main'),
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),

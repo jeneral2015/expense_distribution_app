@@ -34,6 +34,7 @@ class InputPage extends StatelessWidget {
       },
       child: BackgroundScaffold(
         title: 'إدخال البيانات',
+        onBack: () => _onBack(context),
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20.0),

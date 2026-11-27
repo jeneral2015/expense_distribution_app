@@ -6,6 +6,7 @@ import '../utils/logger.dart';
 import '../services/auth_service.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/snackbar_utils.dart';
+import '../core/widgets/column_visibility_button.dart';
 
 class ShowExpensesPage extends StatefulWidget {
   final DatabaseManager db;
@@ -33,11 +34,67 @@ class _ShowExpensesPageState extends State<ShowExpensesPage> {
   Set<int> _selectedItemsForDeletion = {};
   final List<String> _units = ['عدد', 'كيلوجرام', 'لتر'];
 
+  static const Map<String, String> _tableColumns = {
+    'serial': 'مسلسل',
+    'item_name': 'اسم الصنف',
+    'unit': 'الوحدة',
+    'quantity': 'الكمية',
+    'price': 'سعر الوحدة',
+    'total_price': 'السعر الإجمالي',
+    'consumption': 'الاستهلاك',
+    'remaining': 'المتبقي',
+  };
+
+  late Map<String, bool> _visibleColumns;
+
+  String get _columnSettingsKey =>
+      'show_expenses_${widget.isMiscellaneous ? "misc" : "stock"}';
+
   @override
   void initState() {
     super.initState();
+    _visibleColumns = Map.fromIterable(_tableColumns.keys, value: (_) => true);
     widget.db.initializeDatabase();
+    _loadColumnSettings();
     _fetchExpensesData();
+  }
+
+  Future<void> _loadColumnSettings() async {
+    final saved = await widget.db.getTableColumnSettings(_columnSettingsKey);
+    if (saved != null && mounted) {
+      setState(() {
+        for (final k in _tableColumns.keys) {
+          if (saved.containsKey(k)) {
+            _visibleColumns[k] = saved[k]!;
+          }
+        }
+      });
+    }
+  }
+
+  void _onColumnToggled(String key, bool isVisible) {
+    setState(() {
+      _visibleColumns[key] = isVisible;
+    });
+    widget.db.saveTableColumnSettings(_columnSettingsKey, _visibleColumns);
+  }
+
+  void _onSelectAllColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings(_columnSettingsKey, _visibleColumns);
+  }
+
+  void _onResetDefaultColumns() {
+    setState(() {
+      for (final k in _tableColumns.keys) {
+        _visibleColumns[k] = true;
+      }
+    });
+    widget.db.saveTableColumnSettings(_columnSettingsKey, _visibleColumns);
   }
 
   String formatNumber(num? number) => Formatters.toAppString(number);
@@ -642,12 +699,36 @@ class _ShowExpensesPageState extends State<ShowExpensesPage> {
       child: BackgroundScaffold(
         title: pageTitle,
         backgroundImagePath: widget.backgroundImagePath,
+        onBack: _handleBack,
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16.0),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      ColumnVisibilityButton(
+                        columns: _tableColumns,
+                        visibleColumns: _visibleColumns,
+                        onColumnToggled: _onColumnToggled,
+                        onSelectAll: _onSelectAllColumns,
+                        onResetDefaults: _onResetDefaultColumns,
+                      ),
+                      Text(
+                        'عدد الأصناف: ${_rows.length}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          fontFamily: 'Cairo',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: DataTable(
@@ -676,22 +757,30 @@ class _ShowExpensesPageState extends State<ShowExpensesPage> {
                           },
                         ),
                       ),
-                      const DataColumn(
-                          label: Text('مسلسل', style: TextStyle())),
-                      const DataColumn(
-                          label: Text('اسم الصنف', style: TextStyle())),
-                      const DataColumn(
-                          label: Text('الوحدة', style: TextStyle())),
-                      const DataColumn(
-                          label: Text('الكمية', style: TextStyle())),
-                      const DataColumn(
-                          label: Text('سعر الوحدة', style: TextStyle())),
-                      const DataColumn(
-                          label: Text('السعر الإجمالي', style: TextStyle())),
-                      const DataColumn(
-                          label: Text('الاستهلاك', style: TextStyle())),
-                      const DataColumn(
-                          label: Text('المتبقي', style: TextStyle())),
+                      if (_visibleColumns['serial'] ?? true)
+                        const DataColumn(
+                            label: Text('مسلسل', style: TextStyle())),
+                      if (_visibleColumns['item_name'] ?? true)
+                        const DataColumn(
+                            label: Text('اسم الصنف', style: TextStyle())),
+                      if (_visibleColumns['unit'] ?? true)
+                        const DataColumn(
+                            label: Text('الوحدة', style: TextStyle())),
+                      if (_visibleColumns['quantity'] ?? true)
+                        const DataColumn(
+                            label: Text('الكمية', style: TextStyle())),
+                      if (_visibleColumns['price'] ?? true)
+                        const DataColumn(
+                            label: Text('سعر الوحدة', style: TextStyle())),
+                      if (_visibleColumns['total_price'] ?? true)
+                        const DataColumn(
+                            label: Text('السعر الإجمالي', style: TextStyle())),
+                      if (_visibleColumns['consumption'] ?? true)
+                        const DataColumn(
+                            label: Text('الاستهلاك', style: TextStyle())),
+                      if (_visibleColumns['remaining'] ?? true)
+                        const DataColumn(
+                            label: Text('المتبقي', style: TextStyle())),
                     ],
                     rows: _rows.asMap().entries.map((entry) {
                       final index = entry.key;
@@ -721,17 +810,25 @@ class _ShowExpensesPageState extends State<ShowExpensesPage> {
                               },
                             ),
                           ),
-                          DataCell(Text((index + 1).toString())),
-                          DataCell(Text(row['item_name'] ?? '')),
-                          DataCell(Text(row['unit'] ?? '',
-                              style: const TextStyle(
-                                color: Colors.black,
-                              ))),
-                          DataCell(Text(formatNumber(row['quantity']))),
-                          DataCell(Text(formatNumber(row['price']))),
-                          DataCell(Text(formatNumber(row['total_price']))),
-                          DataCell(Text(formatNumber(row['consumption']))),
-                          DataCell(Text(formatNumber(row['remaining']))),
+                          if (_visibleColumns['serial'] ?? true)
+                            DataCell(Text((index + 1).toString())),
+                          if (_visibleColumns['item_name'] ?? true)
+                            DataCell(Text(row['item_name'] ?? '')),
+                          if (_visibleColumns['unit'] ?? true)
+                            DataCell(Text(row['unit'] ?? '',
+                                style: const TextStyle(
+                                  color: Colors.black,
+                                ))),
+                          if (_visibleColumns['quantity'] ?? true)
+                            DataCell(Text(formatNumber(row['quantity']))),
+                          if (_visibleColumns['price'] ?? true)
+                            DataCell(Text(formatNumber(row['price']))),
+                          if (_visibleColumns['total_price'] ?? true)
+                            DataCell(Text(formatNumber(row['total_price']))),
+                          if (_visibleColumns['consumption'] ?? true)
+                            DataCell(Text(formatNumber(row['consumption']))),
+                          if (_visibleColumns['remaining'] ?? true)
+                            DataCell(Text(formatNumber(row['remaining']))),
                         ],
                       );
                     }).toList(),

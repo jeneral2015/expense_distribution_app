@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../firebase_options.dart';
 import '../services/auth_service.dart';
 import '../services/sync_service.dart';
@@ -146,8 +147,83 @@ class _DatabasePageState extends State<DatabasePage> {
   Future<void> _exportDatabase() async {
     try {
       final bytes = await widget.db.exportDatabaseBytes();
-      await downloadOrSaveFile('expenses_backup.db', bytes);
-      _snack('تم تصدير قاعدة البيانات بنجاح');
+      final timestamp = DateFormat('yyyy_MM_dd_HH_mm_ss').format(DateTime.now());
+      final fileName = 'expenses_backup_$timestamp.db';
+
+      if (kIsWeb) {
+        await downloadOrSaveFile(fileName, bytes);
+        _snack('تم تصدير قاعدة البيانات بنجاح');
+        return;
+      }
+
+      if (!mounted) return;
+
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text(
+              'تصدير قاعدة البيانات',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'اختر الطريقة المناسبة لتصدير النسخة الاحتياطية:',
+                  style: TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: Colors.grey.shade300),
+                  ),
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFEFF6FF),
+                    child: Icon(Icons.download_rounded, color: Color(0xFF2563EB)),
+                  ),
+                  title: const Text('حفظ في الجهاز', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: const Text('حفظ الملف (.db) مباشرة في مجلد التخزين'),
+                  onTap: () => Navigator.pop(context, 'save'),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: Colors.grey.shade300),
+                  ),
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFF5F3FF),
+                    child: Icon(Icons.share_rounded, color: Color(0xFF7C3AED)),
+                  ),
+                  title: const Text('مشاركة الملف', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: const Text('إرسال الملف عبر التطبيقات (Drive, WhatsApp...)'),
+                  onTap: () => Navigator.pop(context, 'share'),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إلغاء'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (choice == 'save') {
+        final saved = await saveDatabaseToDevice(fileName, bytes);
+        if (saved) {
+          _snack('تم حفظ قاعدة البيانات بنجاح');
+        }
+      } else if (choice == 'share') {
+        await shareDatabaseFile(fileName, bytes);
+        _snack('تم تصدير قاعدة البيانات بنجاح');
+      }
     } catch (e) {
       _snack('حدث خطأ أثناء تصدير قاعدة البيانات: $e');
     }
@@ -296,6 +372,7 @@ class _DatabasePageState extends State<DatabasePage> {
       child: BackgroundScaffold(
         title: 'إدارة قاعدة البيانات',
         backgroundImagePath: 'assets/3.jpg',
+        onBack: () => GoRouter.of(context).go('/main'),
         child: Center(
               child: SingleChildScrollView(
                 child: Column(

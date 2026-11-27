@@ -6,6 +6,7 @@ class MealDetailsDialog extends StatefulWidget {
   final DatabaseManager db;
   final int? mealId;
   final int? mealRecordId;
+  final int? archiveKeyId;
   final String memberName;
   final String mealType;
   final String date;
@@ -16,6 +17,7 @@ class MealDetailsDialog extends StatefulWidget {
     required this.db,
     this.mealId,
     this.mealRecordId,
+    this.archiveKeyId,
     required this.memberName,
     required this.mealType,
     required this.date,
@@ -27,6 +29,7 @@ class MealDetailsDialog extends StatefulWidget {
     required DatabaseManager db,
     int? mealId,
     int? mealRecordId,
+    int? archiveKeyId,
     required String memberName,
     required String mealType,
     required String date,
@@ -38,6 +41,7 @@ class MealDetailsDialog extends StatefulWidget {
         db: db,
         mealId: mealId,
         mealRecordId: mealRecordId,
+        archiveKeyId: archiveKeyId,
         memberName: memberName,
         mealType: mealType,
         date: date,
@@ -70,20 +74,32 @@ class _MealDetailsDialogState extends State<MealDetailsDialog> {
 
       // If mealId was not passed directly, try to get it from mealRecordId
       if (resolvedMealId == null && widget.mealRecordId != null) {
-        final rec = await widget.db.fetchOne(
-          'SELECT meal_id FROM meal_records WHERE meal_record_id = ?',
-          [widget.mealRecordId],
-        );
-        if (rec != null && rec['meal_id'] != null) {
-          resolvedMealId = rec['meal_id'] as int?;
-        } else {
-          // Check archive table
+        if (widget.archiveKeyId != null) {
           final archRec = await widget.db.fetchOne(
-            'SELECT meal_id FROM meal_records_archive WHERE meal_record_id = ?',
-            [widget.mealRecordId],
+            'SELECT meal_id FROM meal_records_archive WHERE meal_record_id = ? AND archive_key_id = ?',
+            [widget.mealRecordId, widget.archiveKeyId],
           );
           if (archRec != null && archRec['meal_id'] != null) {
             resolvedMealId = archRec['meal_id'] as int?;
+          }
+        }
+
+        if (resolvedMealId == null) {
+          final rec = await widget.db.fetchOne(
+            'SELECT meal_id FROM meal_records WHERE meal_record_id = ?',
+            [widget.mealRecordId],
+          );
+          if (rec != null && rec['meal_id'] != null) {
+            resolvedMealId = rec['meal_id'] as int?;
+          } else {
+            // Check archive table
+            final archRec = await widget.db.fetchOne(
+              'SELECT meal_id FROM meal_records_archive WHERE meal_record_id = ?',
+              [widget.mealRecordId],
+            );
+            if (archRec != null && archRec['meal_id'] != null) {
+              resolvedMealId = archRec['meal_id'] as int?;
+            }
           }
         }
       }
@@ -96,15 +112,29 @@ class _MealDetailsDialogState extends State<MealDetailsDialog> {
         return;
       }
 
-      // Fetch meal overall info
-      final mealRow = await widget.db.fetchOne(
+      // Fetch meal overall info from active meals or archived meals
+      Map<String, dynamic>? mealRow;
+      if (widget.archiveKeyId != null) {
+        mealRow = await widget.db.fetchOne(
+          'SELECT total_cost, misc_total FROM meals_archive WHERE meal_id = ? AND archive_key_id = ?',
+          [resolvedMealId, widget.archiveKeyId],
+        );
+      }
+      mealRow ??= await widget.db.fetchOne(
         'SELECT total_cost, misc_total FROM meals WHERE meal_id = ?',
+        [resolvedMealId],
+      );
+      mealRow ??= await widget.db.fetchOne(
+        'SELECT total_cost, misc_total FROM meals_archive WHERE meal_id = ?',
         [resolvedMealId],
       );
 
       if (mealRow != null) {
         _totalMealCost = Formatters.toDouble(mealRow['total_cost']);
         _miscTotal = Formatters.toDouble(mealRow['misc_total']);
+      } else {
+        _totalMealCost = widget.memberFinalCost;
+        _miscTotal = 0.0;
       }
 
       // Calculate member ratio
@@ -114,16 +144,43 @@ class _MealDetailsDialogState extends State<MealDetailsDialog> {
         _memberRatio = 1.0;
       }
 
-      // Fetch meal items
-      final itemsRows = await widget.db.fetchAll(
-        '''
-        SELECT item_name, quantity_used, price_at_time, 
-               (quantity_used * price_at_time) as item_total_cost
-        FROM meal_items
-        WHERE meal_id = ?
-        ''',
-        [resolvedMealId],
-      );
+      // Fetch meal items from active meal_items or archived meal_items
+      List<Map<String, dynamic>> itemsRows = [];
+      if (widget.archiveKeyId != null) {
+        itemsRows = await widget.db.fetchAll(
+          '''
+          SELECT item_name, quantity_used, price_at_time, 
+                 (quantity_used * price_at_time) as item_total_cost
+          FROM meal_items_archive
+          WHERE meal_id = ? AND archive_key_id = ?
+          ''',
+          [resolvedMealId, widget.archiveKeyId],
+        );
+      }
+
+      if (itemsRows.isEmpty) {
+        itemsRows = await widget.db.fetchAll(
+          '''
+          SELECT item_name, quantity_used, price_at_time, 
+                 (quantity_used * price_at_time) as item_total_cost
+          FROM meal_items
+          WHERE meal_id = ?
+          ''',
+          [resolvedMealId],
+        );
+      }
+
+      if (itemsRows.isEmpty) {
+        itemsRows = await widget.db.fetchAll(
+          '''
+          SELECT item_name, quantity_used, price_at_time, 
+                 (quantity_used * price_at_time) as item_total_cost
+          FROM meal_items_archive
+          WHERE meal_id = ?
+          ''',
+          [resolvedMealId],
+        );
+      }
 
       setState(() {
         _items = itemsRows;
@@ -272,16 +329,46 @@ class _MealDetailsDialogState extends State<MealDetailsDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'لا توجد مكونات تفصيلية مسجلة لهذه الوجبة.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.amber.shade50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.amber.shade300),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.history_edu,
+                      color: Colors.amber.shade800, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'تم تسجيل هذه الوجبة في فترة سابقة قبل تفعيل أرشفة المكونات التفصيلية، وتظهر أعلاه بيانات الوجبة الإجمالية وحصتك منها.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.amber.shade900,
+                        fontFamily: 'Cairo',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'التكلفة المسجلة: ${widget.memberFinalCost.toAppString()} ج.م',
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold, color: Colors.green),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.green.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'التكلفة المسجلة على المشترك: ${widget.memberFinalCost.toAppString()} ج.م',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.green,
+                  fontFamily: 'Cairo',
+                ),
+              ),
             ),
           ],
         ),

@@ -5,7 +5,6 @@ import '../../utils/button_utils.dart';
 import '../../utils/excel_export.dart';
 import 'finalize_month_data.dart';
 import 'finalize_month_ui.dart';
-import 'package:go_router/go_router.dart';
 
 class FinalizeMonthReport {
   static Future<void> showReport({
@@ -17,11 +16,13 @@ class FinalizeMonthReport {
     try {
       debugPrint("Showing report for archiveKeyId: $archiveKeyId");
 
-      final closureId = await FinalizeMonthData.getClosureIdForArchiveKey(db, archiveKeyId);
+      final closureId =
+          await FinalizeMonthData.getClosureIdForArchiveKey(db, archiveKeyId);
       if (closureId == null) {
         debugPrint("No closure_id found for archiveKeyId: $archiveKeyId");
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("خطأ: لا يوجد تقفيل مرتبط بمفتاح الأرشيف")),
+          const SnackBar(
+              content: Text("خطأ: لا يوجد تقفيل مرتبط بمفتاح الأرشيف")),
         );
         return;
       }
@@ -40,7 +41,8 @@ class FinalizeMonthReport {
       if (!context.mounted) {
         debugPrint("Context is not mounted, cannot navigate to report");
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("خطأ: لا يمكن عرض التقرير بسبب مشكلة في الواجهة")),
+          const SnackBar(
+              content: Text("خطأ: لا يمكن عرض التقرير بسبب مشكلة في الواجهة")),
         );
         return;
       }
@@ -52,20 +54,28 @@ class FinalizeMonthReport {
         'المشروبات',
         'النثريات',
         'الاستهلاك',
+        'المرحل',
+        'إجمالي الاستهلاك',
         'المساهمة',
         'المتبقي',
       ];
-      final rows = (reportData['summaryData'] as List<dynamic>).map((row) => [
-            row['name'],
-            row['total_meals'],
-            row['total_drinks'],
-            row['total_miscellaneous'],
-            row['total_consumption'],
-            row['total_contribution'],
-            row['remaining_cash'],
-          ]).toList();
+      final rows = (reportData['summaryData'] as List<dynamic>)
+          .map((row) => [
+                row['name'],
+                row['total_meals'],
+                row['total_drinks'],
+                row['total_miscellaneous'],
+                row['total_consumption'],
+                row['carried_over'] ?? 0.0,
+                row['total_consumption_with_carried'] ??
+                    (row['total_consumption'] + (row['carried_over'] ?? 0.0)),
+                row['total_contribution'],
+                row['remaining_cash'],
+              ])
+          .toList();
       final extraInfo = {
-        'الفترة': "${reportData['periodData']['start_date']} إلى ${reportData['periodData']['end_date']}",
+        'الفترة':
+            "${reportData['periodData']['start_date']} إلى ${reportData['periodData']['end_date']}",
         'تاريخ التقفيل': "${reportData['periodData']['closure_date']}",
       };
       final totals = [
@@ -73,70 +83,64 @@ class FinalizeMonthReport {
         ['إجمالي المشروبات', reportData['totalDrinks']],
         ['إجمالي النثريات', reportData['totalMisc']],
         ['إجمالي الاستهلاك', reportData['totalConsumption']],
-        ['إجمالي المتبقيات', reportData['totalRemainingItems']],
+        ['إجمالي المرحل غير المسدد', reportData['totalCarriedOver'] ?? 0.0],
+        ['إجمالي المتبقيات (المخزون)', reportData['totalRemainingItems']],
         ['إجمالي المساهمات', reportData['totalContributions']],
-        ['النقدي المتبقي', reportData['totalRemainingCash']],
+        ['النقدية المرحلة من السابق', reportData['openingCash'] ?? 0.0],
+        ['النقدية المحصلة هذا الشهر', reportData['collectedPayments'] ?? 0.0],
+        ['صافي النقدية المتبقية', reportData['totalRemainingCash']],
       ];
 
       Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute(
           builder: (context) => BackgroundScaffold(
-            backgroundImagePath: 'assets/3.jpg',
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                title: const Text("تقرير تقفيل الشهر"),
-                backgroundColor: Colors.green[700],
-                foregroundColor: Colors.white,
-                leading: createHomeButton(
-                  onPressed: () => context.go('/main'),
+            title: "تقرير تقفيل الشهر",
+            onBack: () => Navigator.of(context).pop(),
+            child: Column(
+              children: [
+                Expanded(
+                  child: FinalizeMonthUI.buildReportView(
+                    reportData,
+                    const TextStyle(
+                        fontSize: 28, fontWeight: FontWeight.bold),
+                  ),
                 ),
-              ),
-              body: Column(
-                children: [
-                  Expanded(
-                    child: FinalizeMonthUI.buildReportView(
-                      reportData,
-                      const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        createButton(
-                          text: '📥 تصدير إلى Excel',
-                          onPressed: () => exportReportToExcel(
-                            context: context,
-                            reportTitle: 'تقرير تقفيل الشهر',
-                            columns: columns,
-                            rows: rows,
-                            extraInfo: extraInfo,
-                            totals: totals,
-                          ),
-                          bgColor: Colors.blue[700]!,
-                          textColor: Colors.white,
-                          width: 150.0,
-                          height: 50.0,
-                          icon: Icons.download,
-                          iconColor: Colors.white,
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      createButton(
+                        text: '📥 تصدير إلى Excel',
+                        onPressed: () => exportReportToExcel(
+                          context: context,
+                          reportTitle: 'تقرير تقفيل الشهر',
+                          columns: columns,
+                          rows: rows,
+                          extraInfo: extraInfo,
+                          totals: totals,
                         ),
-                        createButton(
-                          text: '❌ إغلاق',
-                          onPressed: () => Navigator.of(context).pop(),
-                          bgColor: Colors.red[700]!,
-                          textColor: Colors.white,
-                          width: 150.0,
-                          height: 50.0,
-                          icon: Icons.close,
-                          iconColor: Colors.white,
-                        ),
-                      ],
-                    ),
+                        bgColor: Colors.blue[700]!,
+                        textColor: Colors.white,
+                        width: 150.0,
+                        height: 50.0,
+                        icon: Icons.download,
+                        iconColor: Colors.white,
+                      ),
+                      createButton(
+                        text: '❌ إغلاق',
+                        onPressed: () => Navigator.of(context).pop(),
+                        bgColor: Colors.red[700]!,
+                        textColor: Colors.white,
+                        width: 150.0,
+                        height: 50.0,
+                        icon: Icons.close,
+                        iconColor: Colors.white,
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

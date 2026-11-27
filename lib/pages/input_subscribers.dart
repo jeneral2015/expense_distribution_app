@@ -161,6 +161,7 @@ class _InputSubscribersPageState extends State<InputSubscribersPage> {
       child: BackgroundScaffold(
         title: 'إدخال بيانات المشتركين',
         backgroundImagePath: widget.backgroundImagePath,
+        onBack: _handleBack,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final double formWidth = constraints.maxWidth < 600
