@@ -28,6 +28,7 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
   List<MemberPaymentRecord> _members = [];
   MessFinancialBalance _balance = MessFinancialBalance.empty();
   String _searchQuery = '';
+  bool _onlyCarriedOver = false;
   int? _highlightedMemberId;
   Timer? _highlightTimer;
 
@@ -253,12 +254,18 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
   }
 
   List<MemberPaymentRecord> get _filteredMembers {
-    if (_searchQuery.trim().isEmpty) return _members;
-    final q = _searchQuery.trim().toLowerCase();
-    return _members.where((m) {
-      return m.name.toLowerCase().contains(q) ||
-          m.rank.toLowerCase().contains(q);
-    }).toList();
+    var result = _members;
+    if (_onlyCarriedOver) {
+      result = result.where((m) => m.carriedOver > 0.01).toList();
+    }
+    if (_searchQuery.trim().isNotEmpty) {
+      final q = _searchQuery.trim().toLowerCase();
+      result = result.where((m) {
+        return m.name.toLowerCase().contains(q) ||
+            m.rank.toLowerCase().contains(q);
+      }).toList();
+    }
+    return result;
   }
 
   @override
@@ -478,19 +485,8 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
   /// جدول عرض المشتركين وإجراءات السداد
   Widget _buildMembersDataTable() {
     final list = _filteredMembers;
-    if (list.isEmpty) {
-      return const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(32.0),
-            child: Text(
-              'لا يوجد مشتركين مطابقين للبحث',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ),
-      );
-    }
+    final bool hasActiveFilter =
+        _onlyCarriedOver || _searchQuery.trim().isNotEmpty;
 
     return Column(
       children: [
@@ -499,15 +495,64 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              ColumnVisibilityButton(
-                columns: _tableColumns,
-                visibleColumns: _visibleColumns,
-                onColumnToggled: _onColumnToggled,
-                onSelectAll: _onSelectAllColumns,
-                onResetDefaults: _onResetDefaultColumns,
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ColumnVisibilityButton(
+                    columns: _tableColumns,
+                    visibleColumns: _visibleColumns,
+                    onColumnToggled: _onColumnToggled,
+                    onSelectAll: _onSelectAllColumns,
+                    onResetDefaults: _onResetDefaultColumns,
+                  ),
+                  FilterChip(
+                    avatar: Icon(
+                      _onlyCarriedOver
+                          ? Icons.filter_alt
+                          : Icons.filter_alt_outlined,
+                      size: 16,
+                      color: _onlyCarriedOver
+                          ? Colors.deepOrange.shade900
+                          : Colors.grey.shade700,
+                    ),
+                    label: Text(
+                      'المبالغ المرحلة فقط',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 12,
+                        fontWeight: _onlyCarriedOver
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: _onlyCarriedOver
+                            ? Colors.deepOrange.shade900
+                            : Colors.black87,
+                      ),
+                    ),
+                    selected: _onlyCarriedOver,
+                    onSelected: (val) {
+                      setState(() {
+                        _onlyCarriedOver = val;
+                      });
+                    },
+                    selectedColor: Colors.orange.shade100,
+                    backgroundColor: Colors.grey.shade100,
+                    checkmarkColor: Colors.deepOrange.shade900,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: _onlyCarriedOver
+                            ? Colors.deepOrange.shade300
+                            : Colors.grey.shade300,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               Text(
-                'عدد المشتركين: ${list.length}',
+                hasActiveFilter
+                    ? 'عدد المشتركين: ${list.length} من أصل ${_members.length}'
+                    : 'عدد المشتركين: ${_members.length}',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13,
@@ -517,7 +562,30 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
             ],
           ),
         ),
-        AppModernTable(
+        if (list.isEmpty)
+          Center(
+            child: Card(
+              elevation: 1,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(32.0),
+                child: Text(
+                  _onlyCarriedOver
+                      ? 'لا يوجد مشتركين عليهم مبالغ مرحلة'
+                      : 'لا يوجد مشتركين مطابقين للبحث',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Cairo',
+                  ),
+                ),
+              ),
+            ),
+          )
+        else
+          AppModernTable(
           columns: [
             if (_visibleColumns['serial'] ?? true)
               AppTableColumn.text(text: 'م', width: 50),

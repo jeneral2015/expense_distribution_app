@@ -53,5 +53,18 @@ void main() {
 
       expect(miscPerMember, 100.0);
     });
+
+    test('Net miscellaneous value deducts already distributed meal misc correctly', () {
+      const double totalPurchasedMisc = 1200.0;
+      const double mealMiscDistributed = 450.0;
+      final double netMiscToDistribute = (totalPurchasedMisc - mealMiscDistributed).clamp(0.0, double.infinity);
+
+      expect(netMiscToDistribute, equals(750.0));
+
+      // Over-distribution guard clamps to 0
+      const double excessiveMealMisc = 1500.0;
+      final double guardedNet = (totalPurchasedMisc - excessiveMealMisc).clamp(0.0, double.infinity);
+      expect(guardedNet, equals(0.0));
+    });
   });
 }

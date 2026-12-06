@@ -263,6 +263,9 @@ class PaymentDatabaseService {
     try {
       final membersFuture = fetchMemberPaymentRecords();
       final openingCashFuture = getOpeningCashBalance();
+      final mealMiscFuture = _db!.rawQuery(
+        'SELECT COALESCE(SUM(misc_total), 0) AS meal_misc FROM meals',
+      );
       final expAggFuture = _db!.rawQuery('''
         SELECT 
           COALESCE(SUM(remaining * price), 0) AS total_remaining_inv,
@@ -276,11 +279,13 @@ class PaymentDatabaseService {
         membersFuture,
         expAggFuture,
         openingCashFuture,
+        mealMiscFuture,
       ]);
 
       final members = results[0] as List<MemberPaymentRecord>;
       final expRows = results[1] as List<Map<String, dynamic>>;
       final openingCash = results[2] as double;
+      final mealMiscRows = results[3] as List<Map<String, dynamic>>;
 
       final expAgg = expRows.isNotEmpty ? expRows.first : <String, dynamic>{};
       final double remainingInventory =
@@ -288,6 +293,9 @@ class PaymentDatabaseService {
       final double totalPurchases = Formatters.toDouble(expAgg['total_pur']);
       final double undistMisc = Formatters.toDouble(expAgg['undist_misc']);
       final double purNoMisc = Formatters.toDouble(expAgg['pur_no_misc']);
+      final double mealMiscTotal = mealMiscRows.isNotEmpty
+          ? Formatters.toDouble(mealMiscRows.first['meal_misc'])
+          : 0.0;
 
       double totalContributions = 0.0;
       double unpaidCarriedOver = 0.0;
@@ -305,15 +313,18 @@ class PaymentDatabaseService {
         collectedPayments += m.totalPaidThisMonth;
       }
 
-      final double baseMisc = miscCost + undistMisc;
+      final double netUndistMisc =
+          (undistMisc - mealMiscTotal).clamp(0.0, double.infinity);
+      final double baseMisc = miscCost + netUndistMisc;
       double finalMisc = baseMisc;
 
       if (purNoMisc > 0) {
         final inventoryConsumed =
             (purNoMisc - remainingInventory).clamp(0.0, double.infinity);
-        final recordedMealsAndDrinks = mealsCost + drinksCost;
+        final recordedMealsAndDrinks =
+            (mealsCost - mealMiscTotal).clamp(0.0, double.infinity) + drinksCost;
         final discrepancy = inventoryConsumed - recordedMealsAndDrinks;
-        final alreadyAbsorbed = (baseMisc - undistMisc);
+        final alreadyAbsorbed = (baseMisc - netUndistMisc);
         final remainingDiscrepancy =
             (discrepancy - alreadyAbsorbed).clamp(0.0, double.infinity);
         finalMisc = baseMisc + remainingDiscrepancy;
@@ -346,6 +357,9 @@ class PaymentDatabaseService {
     await _ensureDb();
     try {
       final openingCashFuture = getOpeningCashBalance();
+      final mealMiscFuture = _db!.rawQuery(
+        'SELECT COALESCE(SUM(misc_total), 0) AS meal_misc FROM meals',
+      );
       final expAggFuture = _db!.rawQuery('''
         SELECT 
           COALESCE(SUM(remaining * price), 0) AS total_remaining_inv,
@@ -358,10 +372,12 @@ class PaymentDatabaseService {
       final results = await Future.wait([
         expAggFuture,
         openingCashFuture,
+        mealMiscFuture,
       ]);
 
       final expRows = results[0] as List<Map<String, dynamic>>;
       final openingCash = results[1] as double;
+      final mealMiscRows = results[2] as List<Map<String, dynamic>>;
 
       final expAgg = expRows.isNotEmpty ? expRows.first : <String, dynamic>{};
       final double remainingInventory =
@@ -369,6 +385,9 @@ class PaymentDatabaseService {
       final double totalPurchases = Formatters.toDouble(expAgg['total_pur']);
       final double undistMisc = Formatters.toDouble(expAgg['undist_misc']);
       final double purNoMisc = Formatters.toDouble(expAgg['pur_no_misc']);
+      final double mealMiscTotal = mealMiscRows.isNotEmpty
+          ? Formatters.toDouble(mealMiscRows.first['meal_misc'])
+          : 0.0;
 
       double totalContributions = 0.0;
       double unpaidCarriedOver = 0.0;
@@ -425,15 +444,18 @@ class PaymentDatabaseService {
             : 0.0;
       }
 
-      final double baseMisc = miscCost + undistMisc;
+      final double netUndistMisc =
+          (undistMisc - mealMiscTotal).clamp(0.0, double.infinity);
+      final double baseMisc = miscCost + netUndistMisc;
       double finalMisc = baseMisc;
 
       if (purNoMisc > 0) {
         final inventoryConsumed =
             (purNoMisc - remainingInventory).clamp(0.0, double.infinity);
-        final recordedMealsAndDrinks = mealsCost + drinksCost;
+        final recordedMealsAndDrinks =
+            (mealsCost - mealMiscTotal).clamp(0.0, double.infinity) + drinksCost;
         final discrepancy = inventoryConsumed - recordedMealsAndDrinks;
-        final alreadyAbsorbed = (baseMisc - undistMisc);
+        final alreadyAbsorbed = (baseMisc - netUndistMisc);
         final remainingDiscrepancy =
             (discrepancy - alreadyAbsorbed).clamp(0.0, double.infinity);
         finalMisc = baseMisc + remainingDiscrepancy;

@@ -29,9 +29,21 @@ class MiscellaneousDistribution {
       );
       debugPrint("Fetched ${miscExpenses.length} miscellaneous expenses");
 
-      // 2. حساب إجمالي قيمة النثريات المسجلة
-      double totalMiscValue = miscExpenses.fold<double>(
+      // 2. حساب إجمالي قيمة النثريات المسجلة وخصم ما تم توزيعه مسبقاً في الوجبات
+      final double totalPurchasedMisc = miscExpenses.fold<double>(
           0, (sum, item) => sum + (item['total_price'] as num).toDouble());
+
+      final mealsMiscRow = await txn.rawQuery(
+        "SELECT COALESCE(SUM(misc_total), 0) as total FROM meals",
+      );
+      final double alreadyDistributedInMeals = mealsMiscRow.isNotEmpty
+          ? ((mealsMiscRow.first['total'] as num?)?.toDouble() ?? 0.0)
+          : 0.0;
+
+      double totalMiscValue = (totalPurchasedMisc - alreadyDistributedInMeals)
+          .clamp(0.0, double.infinity);
+      debugPrint(
+          "Purchased misc: $totalPurchasedMisc, Distributed in meals: $alreadyDistributedInMeals, Net misc pool: $totalMiscValue");
 
       // 3. جلب استهلاك الوجبات والمشروبات لكل عضو
       final mealRecords = await txn.rawQuery(
@@ -41,7 +53,7 @@ class MiscellaneousDistribution {
         "SELECT member_id, SUM(total_cost) as drink_cost FROM drink_records GROUP BY member_id",
       );
 
-      // 4. احتساب فارق تسوية الاستهلاك للمخزن (المشتريات بدون نثريات - المتبقي) - (الوجبات + المشروبات)
+      // 4. احتساب فارق تسوية الاستهلاك للمخزن (المشتريات بدون نثريات - المتبقي) - (خامات الوجبات + المشروبات)
       // لضمان استرداد أي فارق محاسبي ضمن التوزيع ومنع أي عجز بالصندوق
       final purData = await txn.rawQuery(
         "SELECT COALESCE(SUM(total_price), 0) as pur, COALESCE(SUM(remaining * price), 0) as rem FROM expenses WHERE COALESCE(is_miscellaneous, 0) = 0",
@@ -58,7 +70,10 @@ class MiscellaneousDistribution {
         final double totalDrinksCost = drinkRecords.fold<double>(
             0.0, (s, r) => s + ((r['drink_cost'] as num?)?.toDouble() ?? 0.0));
 
-        final double recordedConsumption = totalMealsCost + totalDrinksCost;
+        // خامات الوجبات المستهلكة فعلياً من المخزن فقط (بدون نثريات الوجبات النقدية)
+        final double storeMealsCost = (totalMealsCost - alreadyDistributedInMeals)
+            .clamp(0.0, double.infinity);
+        final double recordedConsumption = storeMealsCost + totalDrinksCost;
         if (inventoryConsumed > recordedConsumption) {
           inventoryDiscrepancy = inventoryConsumed - recordedConsumption;
         }
@@ -70,13 +85,13 @@ class MiscellaneousDistribution {
             "Added inventory discrepancy ($inventoryDiscrepancy) to miscellaneous distribution total: $totalMiscValue");
       }
 
-      if (miscExpenses.isEmpty && inventoryDiscrepancy <= 0.001) {
+      if (totalMiscValue <= 0.001) {
         if (!suppressSnackbars) {
-          showSnackbar("لا توجد أصناف نثريات للتوزيع!");
+          showSnackbar("لا توجد مبالغ نثريات متبقية للتوزيع (تم توزيعها بالكامل أو الرصيد صفر)!");
         }
         return {'success': false, 'expense_ids': []};
       }
-      debugPrint("Total miscellaneous value for distribution: $totalMiscValue");
+      debugPrint("Total net miscellaneous value for distribution: $totalMiscValue");
 
       final distributionDate = DateFormat('yyyy-MM-dd').format(DateTime.now());
       final expenseIds =

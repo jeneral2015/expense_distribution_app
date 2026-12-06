@@ -248,6 +248,24 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
         }
       }
 
+      double mealMiscTotal = 0.0;
+      if (isArchived) {
+        final mealMiscRes = await widget.db.fetchAll(
+          'SELECT COALESCE(SUM(misc_total), 0) AS meal_misc FROM meals_archive WHERE archive_key_id = ?',
+          [widget.archiveKeyId],
+        );
+        if (mealMiscRes.isNotEmpty) {
+          mealMiscTotal = Formatters.toDouble(mealMiscRes[0]['meal_misc']);
+        }
+      } else {
+        final mealMiscRes = await widget.db.fetchAll(
+          'SELECT COALESCE(SUM(misc_total), 0) AS meal_misc FROM meals',
+        );
+        if (mealMiscRes.isNotEmpty) {
+          mealMiscTotal = Formatters.toDouble(mealMiscRes[0]['meal_misc']);
+        }
+      }
+
       totalMeals = summaryList.fold(
           0.0, (s, i) => s + Formatters.toDouble(i['total_meals']));
       totalDrinks = summaryList.fold(
@@ -255,11 +273,13 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
       final recordedMisc = summaryList.fold(
           0.0, (s, i) => s + Formatters.toDouble(i['total_miscellaneous']));
 
-      // النثريات الفعلية (الموزعة على المشتركين + غير الموزعة المسجلة في المصروفات)
-      // في الأرشيف: إذا وُزعت النثريات تكون مسجلة في closure_summary_archive ومؤرشفة في expenses_archive، لذا نمنع الازدواج
+      // النثريات الفعلية (الموزعة على المشتركين + غير الموزعة بعد خصم ما وُزع بالوجبات)
+      final double netUndistributedMisc =
+          (undistributedMisc - mealMiscTotal).clamp(0.0, double.infinity);
+
       final double baseMisc = isArchived
-          ? (recordedMisc > 0 ? recordedMisc : undistributedMisc)
-          : (recordedMisc + undistributedMisc);
+          ? (recordedMisc > 0 ? recordedMisc : netUndistributedMisc)
+          : (recordedMisc + netUndistributedMisc);
 
       // حساب فارق تسوية الاستهلاك لضمان مطابقة (المشتريات = الاستهلاك + المتبقي)
       // الفارق هو ما خرج من المخزن ولم يُسجل كوجبات أو مشروبات
@@ -267,11 +287,12 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
         final inventoryConsumed =
             (totalPurchasesExcludingMisc - totalRemainingInventory)
                 .clamp(0.0, double.infinity);
-        final recordedMealsAndDrinks = totalMeals + totalDrinks;
+        final recordedMealsAndDrinks =
+            (totalMeals - mealMiscTotal).clamp(0.0, double.infinity) + totalDrinks;
         final inventoryDiscrepancy = inventoryConsumed - recordedMealsAndDrinks;
 
         // إذا كان هناك فارق ولم يكن قد استوعب بالفعل في النثريات الموزعة
-        final alreadyAbsorbedInMisc = (baseMisc - undistributedMisc);
+        final alreadyAbsorbedInMisc = (baseMisc - netUndistributedMisc);
         final remainingDiscrepancy =
             (inventoryDiscrepancy - alreadyAbsorbedInMisc)
                 .clamp(0.0, double.infinity);

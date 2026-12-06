@@ -33,8 +33,10 @@ class _MealPageState extends State<MealPage> {
   late Map<String, int>
       _memberMeals; // Changed from Map<String, bool> to Map<String, int>
   late Map<String, String> _itemUnits;
+  late Map<String, double> _itemRemaining;
   late TextEditingController _itemsSearchController;
   int _currentStep = 0;
+  double _availableMisc = 0.0;
   late Future<List<Map<String, dynamic>>> _mealItemsFuture;
   late Future<List<Map<String, dynamic>>> _membersFuture;
 
@@ -50,9 +52,38 @@ class _MealPageState extends State<MealPage> {
     _miscVar = false;
     _memberMeals = {};
     _itemUnits = {};
+    _itemRemaining = {};
     _itemsSearchController = TextEditingController();
     _mealItemsFuture = _fetchMealItems();
     _membersFuture = _fetchMembers();
+    _loadAvailableMisc();
+  }
+
+  Future<void> _loadAvailableMisc() async {
+    final balance = await _getAvailableMiscBalance();
+    if (mounted) {
+      setState(() {
+        _availableMisc = balance;
+      });
+    }
+  }
+
+  Future<double> _getAvailableMiscBalance() async {
+    try {
+      final miscPurchasesRes = await widget.db.fetchOne(
+        'SELECT COALESCE(SUM(total_price), 0) AS total FROM expenses WHERE is_miscellaneous = 1',
+      );
+      final mealsMiscRes = await widget.db.fetchOne(
+        'SELECT COALESCE(SUM(misc_total), 0) AS total FROM meals',
+      );
+      final totalMiscPurchased =
+          Formatters.toDouble(miscPurchasesRes?['total']);
+      final totalMealMisc =
+          Formatters.toDouble(mealsMiscRes?['total']);
+      return (totalMiscPurchased - totalMealMisc).clamp(0.0, double.infinity);
+    } catch (e) {
+      return 0.0;
+    }
   }
 
   Future<List<Map<String, dynamic>>> _fetchMealItems() => widget.db.fetchAll(
@@ -69,6 +100,7 @@ class _MealPageState extends State<MealPage> {
     _itemsSearchController.dispose();
     _mealQuantities.forEach((_, controller) => controller.dispose());
     _itemUnits.clear();
+    _itemRemaining.clear();
     super.dispose();
   }
 
@@ -128,7 +160,18 @@ class _MealPageState extends State<MealPage> {
       // Add miscellaneous expenses if selected
       double miscTotal = 0;
       if (_miscVar) {
-        miscTotal = double.parse(_mealQuantities['misc']!.text);
+        miscTotal = double.parse(_mealQuantities['misc']!.text.trim());
+        final currentAvailableMisc = await _getAvailableMiscBalance();
+        if (miscTotal > currentAvailableMisc) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                  'مبلغ المصاريف الأخرى (${miscTotal.toAppString()} ج.م) يتجاوز رصيد النثريات المتاح (${currentAvailableMisc.toAppString()} ج.م)!'),
+              backgroundColor: Colors.red[800],
+            ),
+          );
+          return;
+        }
         totalCost += miscTotal;
       }
 
@@ -235,7 +278,9 @@ class _MealPageState extends State<MealPage> {
         _miscVar = false;
         _memberMeals.clear();
         _itemUnits.clear();
+        _itemRemaining.clear();
         _mealItemsFuture = _fetchMealItems();
+        _loadAvailableMisc();
       });
     } catch (e) {
       debugPrint('خطأ أثناء حفظ المأكولات: $e');
@@ -312,8 +357,12 @@ class _MealPageState extends State<MealPage> {
     for (var row in items) {
       final name = row['item_name'] as String?;
       final unit = row['unit'] as String?;
-      if (name != null && unit != null && unit.trim().isNotEmpty) {
-        _itemUnits[name] = unit.trim();
+      final remaining = Formatters.toDouble(row['remaining']);
+      if (name != null) {
+        _itemRemaining[name] = remaining;
+        if (unit != null && unit.trim().isNotEmpty) {
+          _itemUnits[name] = unit.trim();
+        }
       }
     }
     return StatefulBuilder(
@@ -599,19 +648,49 @@ class _MealPageState extends State<MealPage> {
                               ),
                               contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 2),
-                              title: const Text(
-                                'مصاريف أخرى (نثريات)',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                  fontFamily: 'Cairo',
-                                ),
+                              title: Row(
+                                children: [
+                                  const Text(
+                                    'مصاريف أخرى (نثريات)',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                      fontFamily: 'Cairo',
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: _availableMisc > 0
+                                          ? Colors.green.withValues(alpha: 0.3)
+                                          : Colors.red.withValues(alpha: 0.3),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      'المتاح: ${_availableMisc.toAppString()} ج.م',
+                                      style: TextStyle(
+                                        color: _availableMisc > 0
+                                            ? Colors.greenAccent
+                                            : Colors.orangeAccent,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'Cairo',
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              subtitle: const Text(
-                                'إضافة تكلفة نقدية مباشرة للوجبة',
+                              subtitle: Text(
+                                _availableMisc > 0
+                                    ? 'إضافة تكلفة نقدية مباشرة للوجبة من رصيد النثريات المتاح'
+                                    : 'لا يوجد رصيد نثريات متاح بالمخزن للتوزيع',
                                 style: TextStyle(
-                                    color: Colors.white70,
+                                    color: _availableMisc > 0
+                                        ? Colors.white70
+                                        : Colors.orange.shade200,
                                     fontSize: 12,
                                     fontFamily: 'Cairo'),
                               ),
@@ -864,12 +943,13 @@ class _MealPageState extends State<MealPage> {
         _buildNavigationButtons(
           context: context,
           onBack: () => _navigateTo('distribute_expenses'),
-          onNext: () {
+          onNext: () async {
             if (_mealType == null) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('يرجى اختيار نوع الوجبة!')),
               );
             } else {
+              await _loadAvailableMisc();
               setState(() {
                 _currentStep = 1;
               });
@@ -934,14 +1014,18 @@ class _MealPageState extends State<MealPage> {
                 final placeholders =
                     List.filled(selectedNames.length, '?').join(',');
                 final unitsData = await widget.db.fetchAll(
-                  'SELECT item_name, unit FROM expenses WHERE item_name IN ($placeholders)',
+                  'SELECT item_name, unit, remaining FROM expenses WHERE item_name IN ($placeholders)',
                   selectedNames,
                 );
                 for (var row in unitsData) {
                   final name = row['item_name'] as String?;
                   final unit = row['unit'] as String?;
-                  if (name != null && unit != null && unit.trim().isNotEmpty) {
-                    _itemUnits[name] = unit.trim();
+                  final remaining = Formatters.toDouble(row['remaining']);
+                  if (name != null) {
+                    _itemRemaining[name] = remaining;
+                    if (unit != null && unit.trim().isNotEmpty) {
+                      _itemUnits[name] = unit.trim();
+                    }
                   }
                 }
               }
@@ -959,6 +1043,8 @@ class _MealPageState extends State<MealPage> {
           final controller = _mealQuantities[e.key] ??= TextEditingController();
           final unit = _itemUnits[e.key] ?? '';
           final unitLabel = unit.isNotEmpty ? ' ($unit)' : '';
+          final remaining = _itemRemaining[e.key] ?? 0.0;
+          final unitStr = unit.isNotEmpty ? ' $unit' : '';
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 6.0),
             child: TextField(
@@ -967,6 +1053,14 @@ class _MealPageState extends State<MealPage> {
                 labelText: 'كمية ${e.key}$unitLabel',
                 labelStyle: const TextStyle(
                   color: Colors.white,
+                ),
+                helperText:
+                    'الكمية المتبقية في المخزن: ${remaining.toAppString()}$unitStr',
+                helperStyle: const TextStyle(
+                  color: Colors.greenAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12.5,
+                  fontFamily: 'Cairo',
                 ),
                 suffixText: unit.isNotEmpty ? unit : null,
                 suffixStyle: const TextStyle(
@@ -994,7 +1088,22 @@ class _MealPageState extends State<MealPage> {
             child: TextField(
               controller: _mealQuantities['misc'] ??= TextEditingController(),
               decoration: InputDecoration(
-                labelText: 'مبلغ المصاريف الأخرى',
+                labelText: 'مبلغ المصاريف الأخرى (نثريات)',
+                helperText:
+                    'الرصيد المتاح بالمخزن: ${_availableMisc.toAppString()} ج.م',
+                helperStyle: TextStyle(
+                  color: _availableMisc > 0
+                      ? Colors.greenAccent
+                      : Colors.orangeAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+                suffixText: 'ج.م',
+                suffixStyle: const TextStyle(
+                  color: Colors.greenAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
                 labelStyle: const TextStyle(
                   color: Colors.white,
                 ),
@@ -1098,6 +1207,15 @@ class _MealPageState extends State<MealPage> {
                       const SnackBar(
                           content: Text(
                               'مبلغ المصاريف الأخرى يجب أن يكون أكبر من صفر!')),
+                    );
+                  } else if (miscAmount > _availableMisc) {
+                    hasError = true;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                            'مبلغ المصاريف الأخرى (${miscAmount.toAppString()} ج.م) يتجاوز رصيد النثريات المتاح (${_availableMisc.toAppString()} ج.م)!'),
+                        backgroundColor: Colors.red[800],
+                      ),
                     );
                   }
                 } catch (e) {

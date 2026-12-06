@@ -34,6 +34,7 @@ class _ShowExpensesPageState extends State<ShowExpensesPage> {
   // Not final because we modify its contents dynamically (add/remove items)
   Set<int> _selectedItemsForDeletion = {};
   final List<String> _units = ['عدد', 'كيلوجرام', 'لتر'];
+  double _mealMiscTotal = 0.0;
 
   static const Map<String, String> _tableColumns = {
     'serial': 'مسلسل',
@@ -112,7 +113,15 @@ class _ShowExpensesPageState extends State<ShowExpensesPage> {
       final results = await widget.db.fetchAll(
         'SELECT expense_id, item_name, unit, quantity, price, total_price, consumption, remaining, is_miscellaneous, is_drink FROM expenses WHERE COALESCE(is_miscellaneous, 0) = $miscValue',
       );
+      double mealMisc = 0.0;
+      if (widget.isMiscellaneous) {
+        final mealMiscRow = await widget.db.fetchOne(
+          'SELECT COALESCE(SUM(misc_total), 0) AS total FROM meals',
+        );
+        mealMisc = Formatters.toDouble(mealMiscRow?['total']);
+      }
       setState(() {
+        _mealMiscTotal = mealMisc;
         _rows = results
             .map((row) => {
                   'expense_id': row['expense_id'],
@@ -636,9 +645,14 @@ class _ShowExpensesPageState extends State<ShowExpensesPage> {
         (sum, row) => sum + Formatters.toDouble(row['total_price']),
       );
 
+  double get _remainingMiscellaneous =>
+      (_totalMiscellaneous - _mealMiscTotal).clamp(0.0, double.infinity);
+
   Widget _buildMiscellaneousTotalCard() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      width: double.infinity,
+      constraints: const BoxConstraints(maxWidth: 750),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
@@ -651,31 +665,93 @@ class _ShowExpensesPageState extends State<ShowExpensesPage> {
         ],
         border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            'إجمالي النثريات',
-            style: TextStyle(
-              fontSize: 15,
-              color: Colors.black54,
-              fontFamily: 'Cairo',
-            ),
-            textDirection: TextDirection.rtl,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${_totalMiscellaneous.toAppString()} ج.م',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: Colors.green[800],
-              fontFamily: 'Cairo',
-            ),
-            textDirection: TextDirection.rtl,
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isSmall = constraints.maxWidth < 500;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'موقف النثريات والمصاريف الأخرى',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.blueGrey[900],
+                  fontFamily: 'Cairo',
+                ),
+                textDirection: TextDirection.rtl,
+              ),
+              const SizedBox(height: 12),
+              isSmall
+                  ? Column(
+                      children: [
+                        _buildMiscMetricTile('إجمالي النثريات المشتراة',
+                            _totalMiscellaneous, Colors.blueGrey[800]!),
+                        const Divider(height: 16),
+                        _buildMiscMetricTile('المنصرف والموزع بالوجبات',
+                            _mealMiscTotal, Colors.orange[800]!),
+                        const Divider(height: 16),
+                        _buildMiscMetricTile('المتبقي للتوزيع العام',
+                            _remainingMiscellaneous, Colors.green[800]!,
+                            isProminent: true),
+                      ],
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        Expanded(
+                            child: _buildMiscMetricTile('إجمالي النثريات',
+                                _totalMiscellaneous, Colors.blueGrey[800]!)),
+                        Container(
+                            width: 1, height: 45, color: Colors.grey.shade300),
+                        Expanded(
+                            child: _buildMiscMetricTile('الموزع بالوجبات',
+                                _mealMiscTotal, Colors.orange[800]!)),
+                        Container(
+                            width: 1, height: 45, color: Colors.grey.shade300),
+                        Expanded(
+                            child: _buildMiscMetricTile(
+                                'المتبقي للتوزيع',
+                                _remainingMiscellaneous,
+                                Colors.green[800]!,
+                                isProminent: true)),
+                      ],
+                    ),
+            ],
+          );
+        },
       ),
+    );
+  }
+
+  Widget _buildMiscMetricTile(String title, double value, Color color,
+      {bool isProminent = false}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: isProminent ? 13 : 12,
+            color: Colors.black54,
+            fontWeight: isProminent ? FontWeight.bold : FontWeight.normal,
+            fontFamily: 'Cairo',
+          ),
+          textDirection: TextDirection.rtl,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${value.toAppString()} ج.م',
+          style: TextStyle(
+            fontSize: isProminent ? 18 : 16,
+            fontWeight: FontWeight.bold,
+            color: color,
+            fontFamily: 'Cairo',
+          ),
+          textDirection: TextDirection.rtl,
+        ),
+      ],
     );
   }
 
