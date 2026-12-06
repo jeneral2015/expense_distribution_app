@@ -4,9 +4,10 @@ import '../utils/button_utils.dart';
 import '../utils/database.dart';
 import '../utils/background_scaffold.dart';
 import '../utils/undo_manager.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 import '../core/constants/app_ranks.dart';
+import '../core/utils/date_validation_utils.dart';
 import '../core/utils/formatters.dart';
+import '../core/widgets/future_date_field.dart';
 
 class MealPage extends StatefulWidget {
   final DatabaseManager db;
@@ -44,7 +45,7 @@ class _MealPageState extends State<MealPage> {
   void initState() {
     super.initState();
     _dateController = TextEditingController(
-      text: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+      text: formatAppDate(DateTime.now()),
     );
     _mealType = null;
     _selectedMeals = {};
@@ -272,6 +273,9 @@ class _MealPageState extends State<MealPage> {
       setState(() {
         _currentStep = 0;
         _mealType = null;
+        if (isFutureDateText(_dateController.text)) {
+          _dateController.text = formatAppDate(DateTime.now());
+        }
         _selectedMeals.clear();
         _mealQuantities.forEach((_, controller) => controller.dispose());
         _mealQuantities.clear();
@@ -330,26 +334,25 @@ class _MealPageState extends State<MealPage> {
     required String nextText,
     bool isLastStep = false,
   }) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildResponsiveButton(
-            context: context,
-            text: 'رجوع',
-            onPressed: onBack,
-            bgColor: Colors.red[700]!,
-          ),
-          const SizedBox(width: 20),
-          _buildResponsiveButton(
-            context: context,
-            text: isLastStep ? 'حفظ' : nextText,
-            onPressed: onNext,
-            bgColor: Colors.green[700]!,
-          ),
-        ],
-      ),
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      runSpacing: 12,
+      children: [
+        _buildResponsiveButton(
+          context: context,
+          text: 'رجوع',
+          onPressed: onBack,
+          bgColor: Colors.red[700]!,
+        ),
+        _buildResponsiveButton(
+          context: context,
+          text: isLastStep ? 'حفظ' : nextText,
+          onPressed: onNext,
+          bgColor: Colors.green[700]!,
+        ),
+      ],
     );
   }
 
@@ -367,10 +370,6 @@ class _MealPageState extends State<MealPage> {
     }
     return StatefulBuilder(
       builder: (context, setLocalState) {
-        final double listWidth = MediaQuery.of(context).size.width < 650
-            ? MediaQuery.of(context).size.width * 0.95
-            : 600.0;
-
         final query = _itemsSearchController.text.trim().toLowerCase();
         final filteredItems = query.isEmpty
             ? items
@@ -387,9 +386,10 @@ class _MealPageState extends State<MealPage> {
             _selectedMeals.values.where((v) => v).length + (_miscVar ? 1 : 0);
 
         return Center(
-          child: SizedBox(
-            width: listWidth,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
             child: Container(
+              width: double.infinity,
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.75),
                 borderRadius: BorderRadius.circular(16),
@@ -461,47 +461,53 @@ class _MealPageState extends State<MealPage> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Quick Actions Row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () {
-                          setLocalState(() {
-                            for (var it in filteredItems) {
-                              final name = it['item_name'] as String;
-                              _selectedMeals[name] = true;
-                            }
-                          });
-                        },
-                        icon: const Icon(Icons.select_all,
-                            size: 18, color: Colors.greenAccent),
-                        label: const Text('تحديد الكل',
-                            style: TextStyle(
-                                color: Colors.greenAccent,
-                                fontFamily: 'Cairo')),
-                      ),
-                      Text(
-                        'تم اختيار: $selectedCount',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Cairo'),
-                      ),
-                      TextButton.icon(
-                        onPressed: () {
-                          setLocalState(() {
-                            _selectedMeals.clear();
-                            _miscVar = false;
-                          });
-                        },
-                        icon: const Icon(Icons.clear_all,
-                            size: 18, color: Colors.redAccent),
-                        label: const Text('إلغاء التحديد',
-                            style: TextStyle(
-                                color: Colors.redAccent, fontFamily: 'Cairo')),
-                      ),
-                    ],
+                  // Quick Actions Bar
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () {
+                            setLocalState(() {
+                              for (var it in filteredItems) {
+                                final name = it['item_name'] as String;
+                                _selectedMeals[name] = true;
+                              }
+                            });
+                          },
+                          icon: const Icon(Icons.select_all,
+                              size: 18, color: Colors.greenAccent),
+                          label: const Text('تحديد الكل',
+                              style: TextStyle(
+                                  color: Colors.greenAccent,
+                                  fontFamily: 'Cairo')),
+                        ),
+                        Text(
+                          'تم اختيار: $selectedCount',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Cairo'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            setLocalState(() {
+                              _selectedMeals.clear();
+                              _miscVar = false;
+                            });
+                          },
+                          icon: const Icon(Icons.clear_all,
+                              size: 18, color: Colors.redAccent),
+                          label: const Text('إلغاء التحديد',
+                              style: TextStyle(
+                                  color: Colors.redAccent, fontFamily: 'Cairo')),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
 
@@ -572,9 +578,12 @@ class _MealPageState extends State<MealPage> {
                                   fontFamily: 'Cairo',
                                 ),
                               ),
-                              subtitle: Row(
+                              subtitle: Wrap(
+                                spacing: 12,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  if (price > 0) ...[
+                                  if (price > 0)
                                     Text(
                                       'السعر: ${price.toStringAsFixed(2)} ج.م',
                                       style: const TextStyle(
@@ -582,8 +591,6 @@ class _MealPageState extends State<MealPage> {
                                           fontSize: 12,
                                           fontFamily: 'Cairo'),
                                     ),
-                                    const SizedBox(width: 12),
-                                  ],
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 6, vertical: 2),
@@ -648,40 +655,47 @@ class _MealPageState extends State<MealPage> {
                               ),
                               contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 2),
-                              title: Row(
-                                children: [
-                                  const Text(
-                                    'مصاريف أخرى (نثريات)',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                      fontFamily: 'Cairo',
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: _availableMisc > 0
-                                          ? Colors.green.withValues(alpha: 0.3)
-                                          : Colors.red.withValues(alpha: 0.3),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      'المتاح: ${_availableMisc.toAppString()} ج.م',
+                              title: SizedBox(
+                                width: double.infinity,
+                                child: Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    const Text(
+                                      'مصاريف أخرى (نثريات)',
                                       style: TextStyle(
-                                        color: _availableMisc > 0
-                                            ? Colors.greenAccent
-                                            : Colors.orangeAccent,
-                                        fontSize: 11,
+                                        color: Colors.white,
                                         fontWeight: FontWeight.bold,
+                                        fontSize: 15,
                                         fontFamily: 'Cairo',
                                       ),
                                     ),
-                                  ),
-                                ],
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: _availableMisc > 0
+                                            ? Colors.green
+                                                .withValues(alpha: 0.3)
+                                            : Colors.red.withValues(alpha: 0.3),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'المتاح: ${_availableMisc.toAppString()} ج.م',
+                                        style: TextStyle(
+                                          color: _availableMisc > 0
+                                              ? Colors.greenAccent
+                                              : Colors.orangeAccent,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          fontFamily: 'Cairo',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                               subtitle: Text(
                                 _availableMisc > 0
@@ -843,36 +857,7 @@ class _MealPageState extends State<MealPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: _dateController,
-                decoration: InputDecoration(
-                  labelText: 'التاريخ',
-                  labelStyle: const TextStyle(
-                    color: Colors.white,
-                  ),
-                  filled: true,
-                  fillColor: Colors.black.withOpacity(0.7),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                style: const TextStyle(
-                  color: Colors.white,
-                ),
-                readOnly: true,
-                onTap: () async {
-                  DateTime? picked = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime.now(),
-                    firstDate: DateTime(2000),
-                    lastDate: DateTime(2100),
-                  );
-                  if (picked != null) {
-                    _dateController.text =
-                        DateFormat('yyyy-MM-dd').format(picked);
-                  }
-                },
-              ),
+              FutureDateField(controller: _dateController),
               const SizedBox(height: 20),
               DropdownButtonFormField<String>(
                 value: _mealType,
@@ -948,12 +933,22 @@ class _MealPageState extends State<MealPage> {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('يرجى اختيار نوع الوجبة!')),
               );
-            } else {
-              await _loadAvailableMisc();
-              setState(() {
-                _currentStep = 1;
-              });
+              return;
             }
+            final selectedDate = tryParseAppDate(_dateController.text);
+            if (selectedDate != null && isFutureCalendarDate(selectedDate)) {
+              final confirmed = await confirmFutureDateDialog(
+                context,
+                selectedDate,
+                isProceeding: true,
+              );
+              if (!mounted || !confirmed) return;
+            }
+            await _loadAvailableMisc();
+            if (!mounted) return;
+            setState(() {
+              _currentStep = 1;
+            });
           },
           nextText: 'التالي',
         ),
@@ -1325,17 +1320,18 @@ class _MealPageState extends State<MealPage> {
               padding: const EdgeInsets.all(16.0),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight,
+                  minHeight:
+                      (constraints.maxHeight - 32.0).clamp(0.0, double.infinity),
+                  minWidth:
+                      (constraints.maxWidth - 32.0).clamp(0.0, double.infinity),
                 ),
-                child: IntrinsicHeight(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      ..._buildStepContent(context),
-                      const SizedBox(height: 20),
-                    ],
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    ..._buildStepContent(context),
+                    const SizedBox(height: 20),
+                  ],
                 ),
               ),
             );

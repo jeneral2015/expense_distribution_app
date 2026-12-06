@@ -388,13 +388,15 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
             children: [
               Icon(icon, size: 16, color: color.shade800),
               const SizedBox(width: 6),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: color.shade900,
-                  fontFamily: 'Cairo',
+              Flexible(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: color.shade900,
+                    fontFamily: 'Cairo',
+                  ),
                 ),
               ),
             ],
@@ -427,8 +429,8 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
           crossAxisAlignment: WrapCrossAlignment.center,
           alignment: WrapAlignment.spaceBetween,
           children: [
-            SizedBox(
-              width: 300,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 300),
               child: TextField(
                 onChanged: (val) => setState(() => _searchQuery = val),
                 decoration: InputDecoration(
@@ -442,8 +444,10 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
                 ),
               ),
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -468,7 +472,6 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
                     }
                   },
                 ),
-                const SizedBox(width: 8),
                 IconButton(
                   tooltip: 'تحديث صامت',
                   icon: const Icon(Icons.refresh_rounded, color: Colors.blue),
@@ -492,74 +495,81 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 12.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ColumnVisibilityButton(
-                    columns: _tableColumns,
-                    visibleColumns: _visibleColumns,
-                    onColumnToggled: _onColumnToggled,
-                    onSelectAll: _onSelectAllColumns,
-                    onResetDefaults: _onResetDefaultColumns,
-                  ),
-                  FilterChip(
-                    avatar: Icon(
-                      _onlyCarriedOver
-                          ? Icons.filter_alt
-                          : Icons.filter_alt_outlined,
-                      size: 16,
-                      color: _onlyCarriedOver
-                          ? Colors.deepOrange.shade900
-                          : Colors.grey.shade700,
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ColumnVisibilityButton(
+                      columns: _tableColumns,
+                      visibleColumns: _visibleColumns,
+                      onColumnToggled: _onColumnToggled,
+                      onSelectAll: _onSelectAllColumns,
+                      onResetDefaults: _onResetDefaultColumns,
                     ),
-                    label: Text(
-                      'المبالغ المرحلة فقط',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 12,
-                        fontWeight: _onlyCarriedOver
-                            ? FontWeight.bold
-                            : FontWeight.normal,
+                    FilterChip(
+                      avatar: Icon(
+                        _onlyCarriedOver
+                            ? Icons.filter_alt
+                            : Icons.filter_alt_outlined,
+                        size: 16,
                         color: _onlyCarriedOver
                             ? Colors.deepOrange.shade900
-                            : Colors.black87,
+                            : Colors.grey.shade700,
+                      ),
+                      label: Text(
+                        'المبالغ المرحلة فقط',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          fontWeight: _onlyCarriedOver
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: _onlyCarriedOver
+                              ? Colors.deepOrange.shade900
+                              : Colors.black87,
+                        ),
+                      ),
+                      selected: _onlyCarriedOver,
+                      onSelected: (val) {
+                        setState(() {
+                          _onlyCarriedOver = val;
+                        });
+                      },
+                      selectedColor: Colors.orange.shade100,
+                      backgroundColor: Colors.grey.shade100,
+                      checkmarkColor: Colors.deepOrange.shade900,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(
+                          color: _onlyCarriedOver
+                              ? Colors.deepOrange.shade300
+                              : Colors.grey.shade300,
+                        ),
                       ),
                     ),
-                    selected: _onlyCarriedOver,
-                    onSelected: (val) {
-                      setState(() {
-                        _onlyCarriedOver = val;
-                      });
-                    },
-                    selectedColor: Colors.orange.shade100,
-                    backgroundColor: Colors.grey.shade100,
-                    checkmarkColor: Colors.deepOrange.shade900,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(
-                        color: _onlyCarriedOver
-                            ? Colors.deepOrange.shade300
-                            : Colors.grey.shade300,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                hasActiveFilter
-                    ? 'عدد المشتركين: ${list.length} من أصل ${_members.length}'
-                    : 'عدد المشتركين: ${_members.length}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  fontFamily: 'Cairo',
+                  ],
                 ),
-              ),
-            ],
+                Text(
+                  hasActiveFilter
+                      ? 'عدد المشتركين: ${list.length} من أصل ${_members.length}'
+                      : 'عدد المشتركين: ${_members.length}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    fontFamily: 'Cairo',
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         if (list.isEmpty)
@@ -605,7 +615,7 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
             if (_visibleColumns['paid'] ?? true)
               AppTableColumn.text(text: 'المسدد هذا الشهر', width: 110),
             if (_visibleColumns['actions'] ?? true)
-              AppTableColumn.text(text: 'إجراءات السداد', width: 320),
+              AppTableColumn.text(text: 'إجراءات السداد', width: 360),
           ],
           rows: list.asMap().entries.map((entry) {
             final idx = entry.key + 1;
@@ -697,8 +707,11 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
                     child: Text(m.totalPaidThisMonth.toAppString()),
                   ),
                 if (_visibleColumns['actions'] ?? true)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       // زر سداد كلي
                       ElevatedButton.icon(
@@ -722,7 +735,6 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
                                 }
                               },
                       ),
-                      const SizedBox(width: 6),
                       // زر سداد جزئي
                       ElevatedButton.icon(
                         style: _partialPaymentStyle,
@@ -745,7 +757,6 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
                                 }
                               },
                       ),
-                      const SizedBox(width: 6),
                       // زر تعديل المرحل
                       OutlinedButton.icon(
                         style: _editCarriedStyle,
@@ -766,7 +777,6 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
                           }
                         },
                       ),
-                      const SizedBox(width: 4),
                       // زر السجل
                       IconButton(
                         icon: const Icon(Icons.history_rounded, size: 20),

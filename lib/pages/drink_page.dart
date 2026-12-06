@@ -3,9 +3,10 @@ import 'package:go_router/go_router.dart';
 import '../utils/button_utils.dart';
 import '../utils/database.dart';
 import '../utils/background_scaffold.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 import '../core/constants/app_ranks.dart';
+import '../core/utils/date_validation_utils.dart';
 import '../core/utils/snackbar_utils.dart';
+import '../core/widgets/future_date_field.dart';
 
 class DrinkPage extends StatefulWidget {
   final DatabaseManager db;
@@ -35,7 +36,7 @@ class _DrinkPageState extends State<DrinkPage> {
   void initState() {
     super.initState();
     _dateController = TextEditingController(
-      text: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+      text: formatAppDate(DateTime.now()),
     );
     _drinkName = null;
     _quantityController = TextEditingController();
@@ -69,6 +70,9 @@ class _DrinkPageState extends State<DrinkPage> {
     _drinkName = null;
     _quantityController.clear();
     _memberId = null;
+    if (isFutureDateText(_dateController.text)) {
+      _dateController.text = formatAppDate(DateTime.now());
+    }
     _drinksFuture = _fetchDrinks();
     setState(() {});
   }
@@ -92,6 +96,16 @@ class _DrinkPageState extends State<DrinkPage> {
             isError: true,
           );
           return;
+        }
+
+        final selectedDate = tryParseAppDate(date);
+        if (selectedDate != null && isFutureCalendarDate(selectedDate)) {
+          final confirmed = await confirmFutureDateDialog(
+            context,
+            selectedDate,
+            isProceeding: true,
+          );
+          if (!mounted || !confirmed) return;
         }
 
         debugPrint(
@@ -281,38 +295,7 @@ class _DrinkPageState extends State<DrinkPage> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
 
-                    TextField(
-                      controller: _dateController,
-                      decoration: InputDecoration(
-                        labelText: 'التاريخ',
-                        labelStyle: const TextStyle(
-                          color: Colors.white,
-                          
-                        ),
-                        filled: true,
-                        fillColor: Colors.black.withOpacity(0.7),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        
-                      ),
-                      readOnly: true,
-                      onTap: () async {
-                        DateTime? picked = await showDatePicker(
-                          context: context,
-                          initialDate: DateTime.now(),
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime(2100),
-                        );
-                        if (picked != null) {
-                          _dateController.text =
-                              DateFormat('yyyy-MM-dd').format(picked);
-                        }
-                      },
-                    ),
+                    FutureDateField(controller: _dateController),
                     const SizedBox(height: 20),
                     FutureBuilder<List<Map<String, dynamic>>>(
                       future: _drinksFuture,

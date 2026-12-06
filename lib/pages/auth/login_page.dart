@@ -17,6 +17,7 @@ class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _passwordFocusNode = FocusNode();
   bool _loading = false;
   bool _obscure = true;
   bool _rememberMe = true;
@@ -26,6 +27,7 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _passwordFocusNode.dispose();
     super.dispose();
   }
 
@@ -113,6 +115,9 @@ class _LoginPageState extends State<LoginPage> {
                           TextFormField(
                             controller: _email,
                             keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            onFieldSubmitted: (_) =>
+                                _passwordFocusNode.requestFocus(),
                             decoration: const InputDecoration(
                               labelText: 'البريد الإلكتروني',
                               prefixIcon: Icon(Icons.email_outlined),
@@ -128,7 +133,14 @@ class _LoginPageState extends State<LoginPage> {
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: _password,
+                            focusNode: _passwordFocusNode,
                             obscureText: _obscure,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) {
+                              if (!_loading) {
+                                _submit();
+                              }
+                            },
                             decoration: InputDecoration(
                               labelText: 'كلمة المرور',
                               prefixIcon: const Icon(Icons.lock_outline),

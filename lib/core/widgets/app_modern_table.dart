@@ -106,8 +106,9 @@ class AppTableRow {
 /// **Features**
 /// - Single-line cells with ellipsis overflow.
 /// - Column widths auto-fit content (measured accurately for Arabic/Latin text).
-/// - Extra screen width is distributed equally across all columns so the table
-///   always fills the available space without blank margins.
+/// - Table width matches the sum of displayed column widths and is centered
+///   horizontally on larger screens; scrolls horizontally when columns exceed
+///   the available viewport width.
 /// - Sticky header, vertical + horizontal scrolling, zebra striping.
 /// - Responsive to phone / tablet / desktop screen sizes.
 class AppModernTable extends StatefulWidget {
@@ -292,14 +293,22 @@ class _AppModernTableState extends State<AppModernTable> {
         alignment: Alignment.center,
         color: Colors.white,
         child: widget.emptyWidget ??
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.inbox_outlined, color: Colors.grey, size: 28),
-                SizedBox(width: 8),
-                Text('لا توجد بيانات لعرضها'),
-              ],
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.inbox_outlined, color: Colors.grey, size: 28),
+                  SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'لا توجد بيانات لعرضها',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
       );
     }
@@ -408,16 +417,20 @@ class _AppModernTableState extends State<AppModernTable> {
     return Center(
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final double borderStroke = widget.showBorder ? 2.4 : 0.0;
           // Available inner width (subtract margin + border stroke).
-          final double availableWidth = constraints.maxWidth.isFinite
-              ? constraints.maxWidth -
+          final double availableWidth = ((constraints.maxWidth.isFinite
+                      ? constraints.maxWidth
+                      : screenWidth) -
                   widget.margin.horizontal -
-                  (widget.showBorder ? 2.4 : 0)
-              : screenWidth - widget.margin.horizontal;
+                  borderStroke)
+              .clamp(0.0, double.infinity);
 
           // Compute responsive column widths.
           final widths = _computeColumnWidths(availableWidth, screenWidth);
           final double tableWidth = widths.fold(0.0, (s, w) => s + w);
+          final double effectiveWidth = math.min(tableWidth, availableWidth);
+          final double containerWidth = effectiveWidth + borderStroke;
 
           // Compute available body height to prevent overflow.
           double? effectiveBodyMaxHeight = widget.maxHeight;
@@ -437,43 +450,47 @@ class _AppModernTableState extends State<AppModernTable> {
                 : (available > 0 ? available : 0.0);
           }
 
-          return Container(
-            margin: widget.margin,
-            decoration: BoxDecoration(
-              color: widget.cardBackgroundColor,
-              borderRadius: BorderRadius.circular(widget.borderRadius),
-              border: widget.showBorder
-                  ? Border.all(color: Colors.grey.shade300, width: 1.2)
-                  : null,
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x14000000),
-                  blurRadius: 14,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Scrollbar(
-              controller: _horizontalController,
-              thumbVisibility: false,
-              child: SingleChildScrollView(
+          return Align(
+            alignment: Alignment.center,
+            child: Container(
+              width: containerWidth,
+              margin: widget.margin,
+              decoration: BoxDecoration(
+                color: widget.cardBackgroundColor,
+                borderRadius: BorderRadius.circular(widget.borderRadius),
+                border: widget.showBorder
+                    ? Border.all(color: Colors.grey.shade300, width: 1.2)
+                    : null,
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x14000000),
+                    blurRadius: 14,
+                    offset: Offset(0, 4),
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Scrollbar(
                 controller: _horizontalController,
-                scrollDirection: Axis.horizontal,
-                physics: tableWidth <= availableWidth
-                    ? const NeverScrollableScrollPhysics()
-                    : const ClampingScrollPhysics(),
-                child: SizedBox(
-                  // Always at least as wide as the available container.
-                  width: math.max(tableWidth, availableWidth),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildStickyHeader(widths, screenWidth),
-                      _buildTableBody(widths, effectiveBodyMaxHeight, screenWidth),
-                      if (widget.footer != null) _buildFooter(),
-                    ],
+                thumbVisibility: false,
+                child: SingleChildScrollView(
+                  controller: _horizontalController,
+                  scrollDirection: Axis.horizontal,
+                  physics: tableWidth <= availableWidth
+                      ? const NeverScrollableScrollPhysics()
+                      : const ClampingScrollPhysics(),
+                  child: SizedBox(
+                    width: tableWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildStickyHeader(widths, screenWidth),
+                        _buildTableBody(
+                            widths, effectiveBodyMaxHeight, screenWidth),
+                        if (widget.footer != null) _buildFooter(),
+                      ],
+                    ),
                   ),
                 ),
               ),

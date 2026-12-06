@@ -238,5 +238,72 @@ void main() {
       expect(find.text('Col 1'), findsOneWidget);
       expect(find.text('Item 0'), findsOneWidget);
     });
+
+    testWidgets(
+        'shrink-wraps visible columns and centers horizontally on wide laptop screens',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1400, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AppModernTable(
+              columns: [
+                AppTableColumn.text(text: 'م', width: 60),
+                AppTableColumn.text(text: 'الاسم', width: 180),
+              ],
+              rows: const [
+                AppTableRow(cells: [Text('1'), Text('أحمد')]),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+
+      final tableScrollbar = find.descendant(
+        of: find.byType(AppModernTable),
+        matching: find.byType(SingleChildScrollView),
+      );
+      final tableRect = tester.getRect(tableScrollbar.first);
+
+      // Total column width (~240-320) must be far smaller than the 1400px screen.
+      expect(tableRect.width, lessThan(450.0));
+      // Centered horizontally on the 1400px screen.
+      expect((tableRect.center.dx - 700.0).abs(), lessThanOrEqualTo(2.0));
+    });
+
+    testWidgets(
+        'empty state with narrow single column does not overflow on wide screens',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AppModernTable(
+              columns: [
+                AppTableColumn.text(text: 'م', width: 140),
+              ],
+              rows: const [],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final tableScrollbar = find.descendant(
+        of: find.byType(AppModernTable),
+        matching: find.byType(SingleChildScrollView),
+      );
+      final tableRect = tester.getRect(tableScrollbar.first);
+      expect(tableRect.width, lessThan(300.0));
+      expect((tableRect.center.dx - 600.0).abs(), lessThanOrEqualTo(2.0));
+    });
   });
 }
