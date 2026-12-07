@@ -8,6 +8,7 @@ import '../services/auth_service.dart';
 
 import '../core/constants/app_ranks.dart';
 import '../core/utils/snackbar_utils.dart';
+import '../core/widgets/gold_field.dart';
 
 class InputSubscribersPage extends StatefulWidget {
   final DatabaseManager db;
@@ -57,7 +58,8 @@ class _InputSubscribersPageState extends State<InputSubscribersPage> {
       'SELECT name FROM members WHERE LOWER(name) LIKE ?',
       ['%${query.trim().toLowerCase()}%'],
     );
-    AppLogger.logInfo('Similar names found for query "$query": $results'); // للتصحيح
+    AppLogger.logInfo(
+        'Similar names found for query "$query": $results'); // للتصحيح
     setState(() {
       _similarNames = results.map((row) => row['name'] as String).toList();
     });
@@ -76,7 +78,8 @@ class _InputSubscribersPageState extends State<InputSubscribersPage> {
     final name = _nameController.text.trim();
     final contribution = _contributionController.text.trim();
 
-    AppLogger.logInfo('Saving member: rank=$rank, name=$name, contribution=$contribution'); // للتصحيح
+    AppLogger.logInfo(
+        'Saving member: rank=$rank, name=$name, contribution=$contribution'); // للتصحيح
     if (rank == null || name.isEmpty || contribution.isEmpty) {
       AppLogger.logInfo('Missing required fields'); // للتصحيح
       _showSnackBar('يرجى ملء جميع الحقول بشكل صحيح.');
@@ -146,7 +149,9 @@ class _InputSubscribersPageState extends State<InputSubscribersPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final isPortrait =
+        MediaQuery.of(context).orientation == Orientation.portrait;
     final double buttonWidth = isPortrait
         ? MediaQuery.of(context).size.width * 0.5
         : MediaQuery.of(context).size.width * 0.25;
@@ -175,138 +180,153 @@ class _InputSubscribersPageState extends State<InputSubscribersPage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      DropdownButtonFormField<String>(
-                        alignment: Alignment.centerRight,
-                        decoration: InputDecoration(
-                          labelText: 'الرتبة',
-                          labelStyle: const TextStyle(color: Colors.white),
-                          filled: true,
-                          fillColor: Colors.black.withOpacity(0.7),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                      GoldFieldShell(
+                        isDark: isDark,
+                        child: DropdownButtonFormField<String>(
+                          alignment: Alignment.centerRight,
+                          decoration: goldFieldDecoration(
+                            isDark: isDark,
+                            hasValue: _selectedRank != null,
+                            labelText: 'الرتبة',
+                            labelColor: Colors.white,
+                            fillColor: Colors.black.withOpacity(0.7),
                           ),
-                        ),
-                        value: _selectedRank,
-                        hint: const Text(
-                          'الرتبة',
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(color: Colors.white),
-                        ),
-                        items: _ranks.map((rank) {
-                          return DropdownMenuItem(
-                            value: rank,
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              rank,
-                              textDirection: TextDirection.rtl,
-                              textAlign: TextAlign.right,
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (value) {
-                          setState(() {
-                            _selectedRank = value;
-                          });
-                        },
-                        style: const TextStyle(color: Colors.white),
-                        dropdownColor: Colors.black.withOpacity(0.7),
-                        selectedItemBuilder: (BuildContext context) {
-                          return _ranks.map((String rank) {
-                            return Align(
+                          value: _selectedRank,
+                          hint: const Text(
+                            'الرتبة',
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(color: Colors.white),
+                          ),
+                          items: _ranks.map((rank) {
+                            return DropdownMenuItem(
+                              value: rank,
                               alignment: Alignment.centerRight,
                               child: Text(
                                 rank,
-                                style: const TextStyle(color: Colors.white),
                                 textDirection: TextDirection.rtl,
                                 textAlign: TextAlign.right,
+                                style: const TextStyle(color: Colors.white),
                               ),
                             );
-                          }).toList();
-                        },
-                      ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: _nameController,
-                      decoration: InputDecoration(
-                        labelText: 'اسم المشترك',
-                        labelStyle: const TextStyle(color: Colors.white, ),
-                        filled: true,
-                        fillColor: Colors.black.withOpacity(0.7),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      style: const TextStyle(color: Colors.white, ),
-                      textDirection: TextDirection.rtl,
-                      onChanged: _searchSimilarNames,
-                    ),
-                    if (_similarNames.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        height: 100,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.7),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: ListView.builder(
-                          itemCount: _similarNames.length,
-                          itemBuilder: (context, index) {
-                            final name = _similarNames[index];
-                            return ListTile(
-                              title: Text(
-                                name,
-                                style: const TextStyle(color: Colors.white, ),
-                                textDirection: TextDirection.rtl,
-                              ),
-                              onTap: () => _selectSimilarName(name),
-                            );
+                          }).toList(),
+                          onChanged: (value) {
+                            setState(() {
+                              _selectedRank = value;
+                            });
+                          },
+                          style: const TextStyle(color: Colors.white),
+                          dropdownColor: Colors.black.withOpacity(0.7),
+                          selectedItemBuilder: (BuildContext context) {
+                            return _ranks.map((String rank) {
+                              return Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  rank,
+                                  style: const TextStyle(color: Colors.white),
+                                  textDirection: TextDirection.rtl,
+                                  textAlign: TextAlign.right,
+                                ),
+                              );
+                            }).toList();
                           },
                         ),
                       ),
-                    ],
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: _contributionController,
-                      decoration: InputDecoration(
-                        labelText: 'مبلغ المساهمة',
-                        labelStyle: const TextStyle(color: Colors.white, ),
-                        filled: true,
-                        fillColor: Colors.black.withOpacity(0.7),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
+                      const SizedBox(height: 20),
+                      GoldFieldShell(
+                        isDark: isDark,
+                        child: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _nameController,
+                          builder: (context, value, _) => TextField(
+                            controller: _nameController,
+                            decoration: goldFieldDecoration(
+                              isDark: isDark,
+                              hasValue: value.text.trim().isNotEmpty,
+                              labelText: 'اسم المشترك',
+                              labelColor: Colors.white,
+                              fillColor: Colors.black.withOpacity(0.7),
+                            ),
+                            style: const TextStyle(
+                              color: Colors.white,
+                            ),
+                            textDirection: TextDirection.rtl,
+                            onChanged: _searchSimilarNames,
+                          ),
                         ),
                       ),
-                      style: const TextStyle(color: Colors.white, ),
-                      keyboardType: TextInputType.number,
-                      textDirection: TextDirection.rtl,
-                    ),
-                    const SizedBox(height: 20),
-                    if (AuthService.instance.canAdd) ...[
+                      if (_similarNames.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          height: 100,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.7),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: ListView.builder(
+                            itemCount: _similarNames.length,
+                            itemBuilder: (context, index) {
+                              final name = _similarNames[index];
+                              return ListTile(
+                                title: Text(
+                                  name,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                  ),
+                                  textDirection: TextDirection.rtl,
+                                ),
+                                onTap: () => _selectSimilarName(name),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      GoldFieldShell(
+                        isDark: isDark,
+                        child: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _contributionController,
+                          builder: (context, value, _) => TextField(
+                            controller: _contributionController,
+                            decoration: goldFieldDecoration(
+                              isDark: isDark,
+                              hasValue: value.text.trim().isNotEmpty,
+                              labelText: 'مبلغ المساهمة',
+                              labelColor: Colors.white,
+                              fillColor: Colors.black.withOpacity(0.7),
+                            ),
+                            style: const TextStyle(
+                              color: Colors.white,
+                            ),
+                            keyboardType: TextInputType.number,
+                            textDirection: TextDirection.rtl,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      if (AuthService.instance.canAdd) ...[
+                        createButton(
+                          text: 'حفظ',
+                          onPressed: _saveMember,
+                          bgColor: Colors.green[700]!,
+                          width: buttonWidth,
+                          height: buttonHeight,
+                        ),
+                        const SizedBox(height: 20),
+                      ],
                       createButton(
-                        text: 'حفظ',
-                        onPressed: _saveMember,
-                        bgColor: Colors.green[700]!,
+                        text: 'رجوع',
+                        onPressed: _handleBack,
+                        bgColor: Colors.red[700]!,
                         width: buttonWidth,
                         height: buttonHeight,
                       ),
-                      const SizedBox(height: 20),
                     ],
-                    createButton(
-                      text: 'رجوع',
-                      onPressed: _handleBack,
-                      bgColor: Colors.red[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        ),
       ),
     );
   }

@@ -19,9 +19,9 @@ class AppColors {
   // Light Mode Surfaces & Warm Cream Neutrals
   static const Color lightBackground = Color(0xFFFAF8F5); // Warm Cream
   static const List<Color> lightPageGradientColors = [
-    Color(0xFFFAF8F5), // Warm Cream
-    Color(0xFFFFF7ED), // Soft Warm Peach
-    Color(0xFFF0FDF4), // Soft Fresh Mint
+    Color(0xFFFDF4E7), // Warm cream
+    Color(0xFFFFE6CB), // Apricot
+    Color(0xFFE6F6F1), // Mint mist
   ];
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightSurfaceAlt = Color(0xFFF5F2EC); // Warm Stone 100
@@ -157,8 +157,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       tableHeaderBg: tableHeaderBg ?? this.tableHeaderBg,
       tableStripeBg: tableStripeBg ?? this.tableStripeBg,
       editHighlightBg: editHighlightBg ?? this.editHighlightBg,
-      deleteHighlightBg:
-          deleteHighlightBg ?? this.deleteHighlightBg,
+      deleteHighlightBg: deleteHighlightBg ?? this.deleteHighlightBg,
     );
   }
 

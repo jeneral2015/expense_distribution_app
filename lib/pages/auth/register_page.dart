@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../services/auth_service.dart';
-import '../../theme/app_colors.dart';
-import '../../theme/app_theme.dart';
+import '../../core/widgets/ambient_background.dart';
+import '../../core/widgets/glass_surface.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key, required this.auth});
@@ -51,7 +51,8 @@ class _RegisterPageState extends State<RegisterPage> {
         if (msg.contains('email-already-in-use')) {
           _error = 'هذا البريد مسجّل مسبقاً';
         } else if (msg.contains('operation-not-allowed')) {
-          _error = 'يرجى تفعيل الدخول بالبريد من لوحة تحكم Firebase (Authentication)';
+          _error =
+              'يرجى تفعيل الدخول بالبريد من لوحة تحكم Firebase (Authentication)';
         } else if (msg.contains('weak-password')) {
           _error = 'كلمة المرور ضعيفة جداً';
         } else {
@@ -74,22 +75,25 @@ class _RegisterPageState extends State<RegisterPage> {
         extendBodyBehindAppBar: true,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: Colors.transparent,
           elevation: 0,
-          foregroundColor: AppColors.headerDarkTeal,
+          scrolledUnderElevation: 0,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+          flexibleSpace: GlassSurface(
+            isDark: Theme.of(context).brightness == Brightness.dark,
+            radius: 0,
+            transparent: true,
+            showBorder: false,
+            child: const SizedBox.expand(),
+          ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => context.go('/login'),
             tooltip: 'رجوع',
           ),
         ),
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [Color(0xFFE0E7FF), Color(0xFFCCFBF1), AppTheme.surface],
-            ),
-          ),
+        body: AmbientBackground(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),

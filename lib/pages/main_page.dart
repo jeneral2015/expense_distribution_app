@@ -4,8 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../core/utils/formatters.dart';
+import '../core/widgets/adaptive_shell.dart';
 import '../core/widgets/ambient_background.dart';
 import '../core/widgets/fintech_components.dart';
+import '../core/widgets/glass_surface.dart';
 import '../core/widgets/quick_actions_customizer.dart';
 import '../services/auth_service.dart';
 import '../services/dashboard_stats_service.dart';
@@ -198,9 +200,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: (isNewer
-                                            ? sem.warning
-                                            : sem.success)
+                                    color: (isNewer ? sem.warning : sem.success)
                                         .withValues(alpha: 0.14),
                                     shape: BoxShape.circle,
                                   ),
@@ -456,6 +456,56 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
         final isCloudNewer = _syncStatus?.isCloudNewer == true;
         final activeActions = _quickActions.activeActions(widget.auth);
+        // داخل الـAdaptiveShell ترسم القشرة الخلفية المتدرّجة، فلا نعيد رسمها.
+        final inShell = AdaptiveShellScope.of(context);
+
+        final pageContent = SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final horizontalPad = width >= 900 ? 32.0 : 18.0;
+
+              return RefreshIndicator(
+                onRefresh: _loadAll,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1040),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                                horizontalPad, 16, horizontalPad, 28),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildHeader(context, isCloudNewer, width),
+                                const SizedBox(height: 20),
+                                _buildHeroCard(context, isCloudNewer),
+                                const SizedBox(height: 26),
+                                _buildQuickActionsHeader(context, sem),
+                                const SizedBox(height: 12),
+                                _buildQuickActionsGrid(
+                                  context,
+                                  activeActions,
+                                  width,
+                                  sem,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
 
         return PopScope(
           canPop: false,
@@ -464,59 +514,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
             _showExitDialog(context);
           },
           child: Scaffold(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            body: AmbientBackground(
-              child: SafeArea(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = constraints.maxWidth;
-                    final horizontalPad = width >= 900 ? 32.0 : 18.0;
-
-                    return RefreshIndicator(
-                      onRefresh: _loadAll,
-                      child: CustomScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        slivers: [
-                          SliverToBoxAdapter(
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(maxWidth: 1040),
-                                child: Padding(
-                                  padding: EdgeInsets.fromLTRB(
-                                      horizontalPad, 16, horizontalPad, 28),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      _buildHeader(
-                                          context, isCloudNewer, width),
-                                      const SizedBox(height: 20),
-                                      _buildHeroCard(context, isCloudNewer),
-                                      const SizedBox(height: 26),
-                                      _buildQuickActionsHeader(context, sem),
-                                      const SizedBox(height: 12),
-                                      _buildQuickActionsGrid(
-                                        context,
-                                        activeActions,
-                                        width,
-                                        sem,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
+            backgroundColor:
+                inShell ? Colors.transparent : theme.scaffoldBackgroundColor,
+            body: inShell ? pageContent : AmbientBackground(child: pageContent),
           ),
         );
       },
@@ -528,82 +528,87 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final showMobileUtilities = width < 600;
 
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 21,
-          backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-          child: Icon(
-            widget.auth.isSubAccount
-                ? Icons.person_outline_rounded
-                : Icons.admin_panel_settings_outlined,
-            color: AppColors.primary,
-            size: 22,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'مرحباً، ${widget.auth.displayLabel}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: sem.textPrimary,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Cairo',
-                ),
-              ),
-              Text(
-                'برنامج توزيع المصاريف',
-                style: TextStyle(
-                  color: sem.textMuted,
-                  fontSize: 12,
-                  fontFamily: 'Cairo',
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (widget.themeController != null && showMobileUtilities)
-          IconButton(
-            onPressed: () => widget.themeController!
-                .toggleLightDark(Theme.of(context).brightness),
-            icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              color: sem.textPrimary,
+    return GlassSurface(
+      isDark: isDark,
+      radius: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 21,
+            backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+            child: Icon(
+              widget.auth.isSubAccount
+                  ? Icons.person_outline_rounded
+                  : Icons.admin_panel_settings_outlined,
+              color: AppColors.primary,
+              size: 22,
             ),
-            tooltip: isDark ? 'الوضع الفاتح' : 'الوضع الداكن',
           ),
-        if (isCloudNewer)
-          _PulsingNotificationBadge(
-            child: IconButton(
-              icon: Icon(Icons.notifications_active_rounded,
-                  color: sem.warning),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'مرحباً، ${widget.auth.displayLabel}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: sem.textPrimary,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Cairo',
+                  ),
+                ),
+                Text(
+                  'برنامج توزيع المصاريف',
+                  style: TextStyle(
+                    color: sem.textMuted,
+                    fontSize: 12,
+                    fontFamily: 'Cairo',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (widget.themeController != null && showMobileUtilities)
+            IconButton(
+              onPressed: () => widget.themeController!
+                  .toggleLightDark(Theme.of(context).brightness),
+              icon: Icon(
+                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                color: sem.textPrimary,
+              ),
+              tooltip: isDark ? 'الوضع الفاتح' : 'الوضع الداكن',
+            ),
+          if (isCloudNewer)
+            _PulsingNotificationBadge(
+              child: IconButton(
+                icon: Icon(Icons.notifications_active_rounded,
+                    color: sem.warning),
+                onPressed: () => _showNotificationsDialog(context),
+                tooltip: 'يوجد تحديث سحابي جديد',
+              ),
+            )
+          else
+            IconButton(
+              icon: Icon(Icons.notifications_none_rounded,
+                  color: sem.textPrimary),
               onPressed: () => _showNotificationsDialog(context),
-              tooltip: 'يوجد تحديث سحابي جديد',
+              tooltip: 'الإشعارات',
             ),
-          )
-        else
-          IconButton(
-            icon: Icon(Icons.notifications_none_rounded,
-                color: sem.textPrimary),
-            onPressed: () => _showNotificationsDialog(context),
-            tooltip: 'الإشعارات',
-          ),
-        if (showMobileUtilities)
-          IconButton(
-            icon: Icon(Icons.logout_rounded, color: sem.textMuted),
-            onPressed: () async {
-              await widget.auth.signOut();
-              if (context.mounted) context.go('/login');
-            },
-            tooltip: 'تسجيل خروج',
-          ),
-      ],
+          if (showMobileUtilities)
+            IconButton(
+              icon: Icon(Icons.logout_rounded, color: sem.textMuted),
+              onPressed: () async {
+                await widget.auth.signOut();
+                if (context.mounted) context.go('/login');
+              },
+              tooltip: 'تسجيل خروج',
+            ),
+        ],
+      ),
     );
   }
 
@@ -643,8 +648,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildQuickActionsHeader(
-      BuildContext context, AppSemanticColors sem) {
+  Widget _buildQuickActionsHeader(BuildContext context, AppSemanticColors sem) {
     return Row(
       children: [
         Expanded(
@@ -862,7 +866,6 @@ class _PulsingNotificationBadgeState extends State<_PulsingNotificationBadge>
     );
   }
 }
-
 
 class _StaggeredEntrance extends StatelessWidget {
   final int index;

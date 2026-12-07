@@ -7,6 +7,7 @@ import '../core/constants/app_ranks.dart';
 import '../core/utils/date_validation_utils.dart';
 import '../core/utils/snackbar_utils.dart';
 import '../core/widgets/future_date_field.dart';
+import '../core/widgets/gold_field.dart';
 
 class DrinkPage extends StatefulWidget {
   final DatabaseManager db;
@@ -294,58 +295,69 @@ class _DrinkPageState extends State<DrinkPage> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-
-                    FutureDateField(controller: _dateController),
-                    const SizedBox(height: 20),
-                    FutureBuilder<List<Map<String, dynamic>>>(
-                      future: _drinksFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const CircularProgressIndicator();
-                        } else if (snapshot.hasError) {
-                          return const Text(
-                            'حدث خطأ أثناء تحميل الأصناف',
-                            style: TextStyle(
-                              color: Colors.black,
-                              
-                            ),
-                          );
-                        } else if (!snapshot.hasData ||
-                            snapshot.data!.isEmpty) {
-                          return const Text(
-                            'لا توجد مشروبات متاحة',
-                            style: TextStyle(
-                              color: Colors.black,
-                              
-                            ),
-                          );
-                        }
-                        return DropdownButtonFormField<String>(
-                          value: _drinkName,
-                          onTap: () => FocusScope.of(context).unfocus(),
-                          decoration: InputDecoration(
-                            labelText: 'اختر المشروب',
-                            labelStyle: const TextStyle(
-                              color: Colors.white,
-                            ),
-                            filled: true,
-                            fillColor: Colors.black.withOpacity(0.7),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          hint: const Text(
-                            'اختر المشروب',
-                            style: TextStyle(
-                              color: Colors.white,
-                            ),
-                            textDirection: TextDirection.rtl,
-                            textAlign: TextAlign.right,
-                          ),
-                          items: snapshot.data!
-                              .map((row) => DropdownMenuItem<String>(
-                                    value: row['item_name'],
+                      FutureDateField(controller: _dateController),
+                      const SizedBox(height: 20),
+                      FutureBuilder<List<Map<String, dynamic>>>(
+                        future: _drinksFuture,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting) {
+                            return const CircularProgressIndicator();
+                          } else if (snapshot.hasError) {
+                            return const Text(
+                              'حدث خطأ أثناء تحميل الأصناف',
+                              style: TextStyle(
+                                color: Colors.black,
+                              ),
+                            );
+                          } else if (!snapshot.hasData ||
+                              snapshot.data!.isEmpty) {
+                            return const Text(
+                              'لا توجد مشروبات متاحة',
+                              style: TextStyle(
+                                color: Colors.black,
+                              ),
+                            );
+                          }
+                          return GoldFieldShell(
+                            isDark:
+                                Theme.of(context).brightness == Brightness.dark,
+                            child: DropdownButtonFormField<String>(
+                              value: _drinkName,
+                              onTap: () => FocusScope.of(context).unfocus(),
+                              decoration: goldFieldDecoration(
+                                isDark: Theme.of(context).brightness ==
+                                    Brightness.dark,
+                                hasValue: _drinkName != null,
+                                labelText: 'اختر المشروب',
+                                labelColor: Colors.white,
+                                fillColor: Colors.black.withOpacity(0.7),
+                              ),
+                              hint: const Text(
+                                'اختر المشروب',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                ),
+                                textDirection: TextDirection.rtl,
+                                textAlign: TextAlign.right,
+                              ),
+                              items: snapshot.data!
+                                  .map((row) => DropdownMenuItem<String>(
+                                        value: row['item_name'],
+                                        alignment: Alignment.centerRight,
+                                        child: Text(
+                                          row['item_name'],
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                          textDirection: TextDirection.rtl,
+                                          textAlign: TextAlign.right,
+                                        ),
+                                      ))
+                                  .toList(),
+                              selectedItemBuilder: (BuildContext context) {
+                                return snapshot.data!.map((row) {
+                                  return Align(
                                     alignment: Alignment.centerRight,
                                     child: Text(
                                       row['item_name'],
@@ -355,177 +367,168 @@ class _DrinkPageState extends State<DrinkPage> {
                                       textDirection: TextDirection.rtl,
                                       textAlign: TextAlign.right,
                                     ),
-                                  ))
-                              .toList(),
-                          selectedItemBuilder: (BuildContext context) {
-                            return snapshot.data!.map((row) {
-                              return Align(
-                                alignment: Alignment.centerRight,
-                                child: Text(
-                                  row['item_name'],
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                  ),
-                                  textDirection: TextDirection.rtl,
-                                  textAlign: TextAlign.right,
-                                ),
-                              );
-                            }).toList();
-                          },
-                          onChanged: (String? newValue) {
-                            setState(() {
-                              _drinkName = newValue;
-                            });
-                          },
-                          style: const TextStyle(
-                            color: Colors.white,
-                          ),
-                          dropdownColor: Colors.black.withOpacity(0.7),
-                          isExpanded: true,
-                          alignment: Alignment.centerRight,
-                          itemHeight: 50,
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: _quantityController,
-                      decoration: InputDecoration(
-                        labelText: 'العدد',
-                        alignLabelWithHint: true,
-                        labelStyle: const TextStyle(
-                          color: Colors.white,
-                          
-                        ),
-                        filled: true,
-                        fillColor: Colors.black.withOpacity(0.7),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        
-                      ),
-                      keyboardType: TextInputType.number,
-                      textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.right,
-                      textAlignVertical: TextAlignVertical.center,
-                    ),
-                    const SizedBox(height: 20),
-                    FutureBuilder<List<Map<String, dynamic>>>(
-                      future: _membersFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const CircularProgressIndicator();
-                        } else if (snapshot.hasError) {
-                          return const Text(
-                            'حدث خطأ أثناء تحميل الأعضاء',
-                            style: TextStyle(
-                              color: Colors.black,
-                              
+                                  );
+                                }).toList();
+                              },
+                              onChanged: (String? newValue) {
+                                setState(() {
+                                  _drinkName = newValue;
+                                });
+                              },
+                              style: const TextStyle(
+                                color: Colors.white,
+                              ),
+                              dropdownColor: Colors.black.withOpacity(0.7),
+                              isExpanded: true,
+                              alignment: Alignment.centerRight,
+                              itemHeight: 50,
                             ),
                           );
-                        } else if (!snapshot.hasData ||
-                            snapshot.data!.isEmpty) {
-                          return const Text(
-                            'لا يوجد أعضاء متاحين',
-                            style: TextStyle(
-                              color: Colors.black,
-                              
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      GoldFieldShell(
+                        isDark: Theme.of(context).brightness == Brightness.dark,
+                        child: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _quantityController,
+                          builder: (context, value, _) => TextField(
+                            controller: _quantityController,
+                            decoration: goldFieldDecoration(
+                              isDark: Theme.of(context).brightness ==
+                                  Brightness.dark,
+                              hasValue: value.text.trim().isNotEmpty,
+                              labelText: 'العدد',
+                              alignLabelWithHint: true,
+                              labelColor: Colors.white,
+                              fillColor: Colors.black.withOpacity(0.7),
                             ),
-                          );
-                        }
-                        return DropdownButtonFormField<String>(
-                          value: _memberId,
-                          onTap: () => FocusScope.of(context).unfocus(),
-                          decoration: InputDecoration(
-                            labelText: 'اختر الشخص',
-                            labelStyle: const TextStyle(
+                            style: const TextStyle(
                               color: Colors.white,
                             ),
-                            filled: true,
-                            fillColor: Colors.black.withOpacity(0.7),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          hint: const Text(
-                            'اختر الشخص',
-                            style: TextStyle(
-                              color: Colors.white,
-                            ),
+                            keyboardType: TextInputType.number,
                             textDirection: TextDirection.rtl,
                             textAlign: TextAlign.right,
+                            textAlignVertical: TextAlignVertical.center,
                           ),
-                          items: snapshot.data!.asMap().entries.map((entry) {
-                            final index = entry.key;
-                            final row = entry.value;
-                            return DropdownMenuItem<String>(
-                              value: row['member_id'].toString(),
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                '${index + 1} - ${row['rank'] ?? ''} ${row['name'] ?? ''}',
-                                style: const TextStyle(
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      FutureBuilder<List<Map<String, dynamic>>>(
+                        future: _membersFuture,
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting) {
+                            return const CircularProgressIndicator();
+                          } else if (snapshot.hasError) {
+                            return const Text(
+                              'حدث خطأ أثناء تحميل الأعضاء',
+                              style: TextStyle(
+                                color: Colors.black,
+                              ),
+                            );
+                          } else if (!snapshot.hasData ||
+                              snapshot.data!.isEmpty) {
+                            return const Text(
+                              'لا يوجد أعضاء متاحين',
+                              style: TextStyle(
+                                color: Colors.black,
+                              ),
+                            );
+                          }
+                          return GoldFieldShell(
+                            isDark:
+                                Theme.of(context).brightness == Brightness.dark,
+                            child: DropdownButtonFormField<String>(
+                              value: _memberId,
+                              onTap: () => FocusScope.of(context).unfocus(),
+                              decoration: goldFieldDecoration(
+                                isDark: Theme.of(context).brightness ==
+                                    Brightness.dark,
+                                hasValue: _memberId != null,
+                                labelText: 'اختر الشخص',
+                                labelColor: Colors.white,
+                                fillColor: Colors.black.withOpacity(0.7),
+                              ),
+                              hint: const Text(
+                                'اختر الشخص',
+                                style: TextStyle(
                                   color: Colors.white,
                                 ),
                                 textDirection: TextDirection.rtl,
                                 textAlign: TextAlign.right,
                               ),
-                            );
-                          }).toList(),
-                          selectedItemBuilder: (BuildContext context) {
-                            return snapshot.data!.asMap().entries.map((entry) {
-                              final index = entry.key;
-                              final row = entry.value;
-                              return Align(
-                                alignment: Alignment.centerRight,
-                                child: Text(
-                                  '${index + 1} - ${row['rank'] ?? ''} ${row['name'] ?? ''}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                              items:
+                                  snapshot.data!.asMap().entries.map((entry) {
+                                final index = entry.key;
+                                final row = entry.value;
+                                return DropdownMenuItem<String>(
+                                  value: row['member_id'].toString(),
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    '${index + 1} - ${row['rank'] ?? ''} ${row['name'] ?? ''}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                    ),
+                                    textDirection: TextDirection.rtl,
+                                    textAlign: TextAlign.right,
                                   ),
-                                  textDirection: TextDirection.rtl,
-                                  textAlign: TextAlign.right,
-                                ),
-                              );
-                            }).toList();
-                          },
-                          onChanged: (String? newValue) {
-                            setState(() {
-                              _memberId = newValue;
-                            });
-                          },
-                          style: const TextStyle(
-                            color: Colors.white,
-                          ),
-                          dropdownColor: Colors.black.withOpacity(0.7),
-                          isExpanded: true,
-                          alignment: Alignment.centerRight,
-                          itemHeight: 50,
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    createButton(
-                      text: 'حفظ',
-                      onPressed: _saveDrinkDistribution,
-                      bgColor: Colors.green[700]!,
-                    ),
-                    const SizedBox(height: 20),
-                    createButton(
-                      text: 'رجوع',
-                      onPressed: () => _navigateTo('distribute_expenses'),
-                      bgColor: Colors.red[700]!,
-                    ),
-                  ],
+                                );
+                              }).toList(),
+                              selectedItemBuilder: (BuildContext context) {
+                                return snapshot.data!
+                                    .asMap()
+                                    .entries
+                                    .map((entry) {
+                                  final index = entry.key;
+                                  final row = entry.value;
+                                  return Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      '${index + 1} - ${row['rank'] ?? ''} ${row['name'] ?? ''}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                      ),
+                                      textDirection: TextDirection.rtl,
+                                      textAlign: TextAlign.right,
+                                    ),
+                                  );
+                                }).toList();
+                              },
+                              onChanged: (String? newValue) {
+                                setState(() {
+                                  _memberId = newValue;
+                                });
+                              },
+                              style: const TextStyle(
+                                color: Colors.white,
+                              ),
+                              dropdownColor: Colors.black.withOpacity(0.7),
+                              isExpanded: true,
+                              alignment: Alignment.centerRight,
+                              itemHeight: 50,
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 20),
+                      createButton(
+                        text: 'حفظ',
+                        onPressed: _saveDrinkDistribution,
+                        bgColor: Colors.green[700]!,
+                      ),
+                      const SizedBox(height: 20),
+                      createButton(
+                        text: 'رجوع',
+                        onPressed: () => _navigateTo('distribute_expenses'),
+                        bgColor: Colors.red[700]!,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        ),
       ),
     );
   }

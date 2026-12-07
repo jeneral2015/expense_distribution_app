@@ -288,7 +288,8 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
             (totalPurchasesExcludingMisc - totalRemainingInventory)
                 .clamp(0.0, double.infinity);
         final recordedMealsAndDrinks =
-            (totalMeals - mealMiscTotal).clamp(0.0, double.infinity) + totalDrinks;
+            (totalMeals - mealMiscTotal).clamp(0.0, double.infinity) +
+                totalDrinks;
         final inventoryDiscrepancy = inventoryConsumed - recordedMealsAndDrinks;
 
         // إذا كان هناك فارق ولم يكن قد استوعب بالفعل في النثريات الموزعة
@@ -596,8 +597,7 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
                                         fontFamily: 'Cairo', fontSize: 13)),
                               if (_visibleColumns['consumption'] ?? true)
                                 Text(
-                                  Formatters.toDouble(
-                                          row['total_consumption'])
+                                  Formatters.toDouble(row['total_consumption'])
                                       .toAppString(),
                                   style: const TextStyle(
                                       fontWeight: FontWeight.bold,
@@ -699,33 +699,10 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Totals Grid
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 10,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        _buildMetricBox(
-                            'إجمالي الوجبات', totalMeals, Colors.teal),
-                        _buildMetricBox(
-                            'إجمالي المشروبات', totalDrinks, Colors.brown),
-                        _buildMetricBox(
-                            'إجمالي النثريات', totalMisc, Colors.orange),
-                        _buildMetricBox('إجمالي الاستهلاك', totalConsumption,
-                            Colors.indigo),
-                        _buildMetricBox('إجمالي المرحل (غير المسدد)',
-                            totalCarriedOver, Colors.deepOrange),
-                        _buildMetricBox('إجمالي المساهمات', totalContributions,
-                            Colors.blueGrey),
-                        _buildMetricBox('إجمالي المتبقيات (المخزون)',
-                            totalRemainingInventory, Colors.purple),
-                        _buildMetricBox(
-                          'صافي النقدية الموجودة',
-                          totalRemainingCash,
-                          totalRemainingCash < 0 ? Colors.red : Colors.green,
-                        ),
-                      ],
-                    ),
+                    // Totals summary: all total cards grouped in a single
+                    // container below the table, formatted like the
+                    // settlement page summary, adaptive to screen size.
+                    _buildTotalsSummaryContainer(),
                     const SizedBox(height: 24),
 
                     Wrap(
@@ -758,9 +735,13 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
     );
   }
 
-  Widget _buildMetricBox(String title, double value, MaterialColor color) {
+  /// كرت مختصر لإجمالية واحدة (مثل كروت صندوق الملخص في صفحة الساداد)
+  static const double _totalCardHeight = 64.0;
+
+  Widget _buildTotalCard(String title, double value, MaterialColor color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      height: _totalCardHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -769,19 +750,134 @@ class _ConsumptionReportPageState extends State<ConsumptionReportPage> {
         ],
         border: Border.all(color: color.shade300),
       ),
-      child: Column(
-        children: [
-          Text(title, style: TextStyle(fontSize: 12, color: color.shade800)),
-          const SizedBox(height: 2),
-          Text(
-            '${value.toAppString()} ج.م',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: color.shade900,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              title,
+              style: TextStyle(fontSize: 11, color: color.shade800),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 1),
+            Text(
+              '${value.toAppString()} ج.م',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: color.shade900,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// تجميع كل كروت الإجماليات في كونتينر واحد أسفل الجدول،
+  /// بتصميم كروت صندوق الملخص في صفحة الساداد
+  /// (خلفية متدرّجة، حدود ذهبية بسماكة 1.3، زوايا 20، ظل ذهبي blur 16
+  /// مع إزاحة (0, 6)، وحد أقصى 1040 مع اتجاه التدرّج),
+  /// مع تكيف الكروت حسب حجم الشاشة (4 أعمدة على الشاشات الكبيرة، 2 على الأصغر).
+  Widget _buildTotalsSummaryContainer() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const gold = Color(0xFFD4AF37);
+    final boxes = <Widget>[
+      _buildTotalCard('إجمالي الوجبات', totalMeals, Colors.teal),
+      _buildTotalCard('إجمالي المشروبات', totalDrinks, Colors.brown),
+      _buildTotalCard('إجمالي النثريات', totalMisc, Colors.orange),
+      _buildTotalCard('إجمالي الاستهلاك', totalConsumption, Colors.indigo),
+      _buildTotalCard(
+          'إجمالي المرحل (غير المسدد)', totalCarriedOver, Colors.deepOrange),
+      _buildTotalCard('إجمالي المساهمات', totalContributions, Colors.blueGrey),
+      _buildTotalCard(
+          'إجمالي المتبقيات (المخزون)', totalRemainingInventory, Colors.purple),
+      _buildTotalCard('صافي النقدية الموجودة', totalRemainingCash,
+          totalRemainingCash < 0 ? Colors.red : Colors.green),
+    ];
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1040),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: isDark
+                  ? const [Color(0xFF231E18), Color(0xFF172623)]
+                  : const [
+                      Color(0xFFFFFFFF),
+                      Color(0xFFFFFBEB),
+                      Color(0xFFF0FDF4),
+                    ],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: gold.withValues(alpha: isDark ? 0.45 : 0.55),
+              width: 1.3,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: gold.withValues(alpha: isDark ? 0.12 : 0.14),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-        ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 560 ? 4 : 2;
+              final rows = <Widget>[];
+              final dividerColor = isDark
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : Colors.grey.shade300;
+
+              for (var i = 0; i < boxes.length; i += columns) {
+                final end =
+                    i + columns > boxes.length ? boxes.length : i + columns;
+                final rowBoxes = boxes.sublist(i, end);
+                final rowChildren = <Widget>[];
+                for (var j = 0; j < rowBoxes.length; j++) {
+                  rowChildren.add(Expanded(child: rowBoxes[j]));
+                  if (j < rowBoxes.length - 1) {
+                    rowChildren.add(
+                      Container(
+                        height: _totalCardHeight,
+                        width: 1,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        color: dividerColor,
+                      ),
+                    );
+                  }
+                }
+                rows.add(
+                    Row(mainAxisSize: MainAxisSize.min, children: rowChildren));
+                if (i + columns < boxes.length) {
+                  rows.add(
+                    Divider(
+                      height: 16,
+                      thickness: 1,
+                      color: dividerColor,
+                    ),
+                  );
+                }
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: rows,
+              );
+            },
+          ),
+        ),
       ),
     );
   }

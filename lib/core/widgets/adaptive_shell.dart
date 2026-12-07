@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/theme_controller.dart';
+import 'ambient_background.dart';
+import 'glass_surface.dart';
 
 class NavDestinationItem {
   final String route;
@@ -182,118 +184,123 @@ class AdaptiveShell extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Row(
-        children: [
-          // Persistent RTL Sidebar on the right (start in RTL)
-          Container(
-            width: 260,
-            color: sem.sidebarBg,
-            child: SafeArea(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Image.asset('assets/app_icon.png',
-                              fit: BoxFit.contain),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'برنامج توزيع المصاريف',
-                            style: TextStyle(
-                              color: sem.textPrimary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14.5,
-                              fontFamily: 'Cairo',
-                              height: 1.25,
+      backgroundColor: Colors.transparent,
+      body: AmbientBackground(
+        child: Row(
+          children: [
+            // Persistent RTL Sidebar on the right (start in RTL)
+            Container(
+              width: 260,
+              decoration: BoxDecoration(
+                color: sem.sidebarBg.withValues(alpha: isDark ? 0.60 : 0.55),
+              ),
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
                             ),
+                            child: Image.asset('assets/app_icon.png',
+                                fit: BoxFit.contain),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Divider(color: sem.border, height: 1),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 12),
-                      children: [
-                        for (final entry in groups.entries) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                          const SizedBox(width: 12),
+                          Expanded(
                             child: Text(
-                              entry.key,
+                              'برنامج توزيع المصاريف',
                               style: TextStyle(
-                                color: sem.textMuted,
-                                fontSize: 11.5,
+                                color: sem.textPrimary,
                                 fontWeight: FontWeight.bold,
+                                fontSize: 14.5,
                                 fontFamily: 'Cairo',
+                                height: 1.25,
                               ),
                             ),
                           ),
-                          for (final item in entry.value)
-                            _SidebarTile(
-                              item: item,
-                              selected: _resolveParentRoute(currentLocation) ==
-                                  item.route,
-                              onTap: () => context.go(item.route),
-                            ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  Divider(color: sem.border, height: 1),
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      children: [
-                        _SidebarActionTile(
-                          icon: Icons.settings_outlined,
-                          label: 'الإعدادات',
-                          selected: currentLocation == '/settings',
-                          onTap: () => context.go('/settings'),
-                        ),
-                        const SizedBox(height: 4),
-                        _SidebarActionTile(
-                          icon: isDark
-                              ? Icons.light_mode_outlined
-                              : Icons.dark_mode_outlined,
-                          label: isDark ? 'الوضع الفاتح' : 'الوضع الداكن',
-                          onTap: () => themeController.toggleLightDark(
-                              Theme.of(context).brightness),
-                        ),
-                        const SizedBox(height: 4),
-                        _SidebarActionTile(
-                          icon: Icons.logout_rounded,
-                          label: 'تسجيل الخروج',
-                          iconColor: sem.danger,
-                          labelColor: sem.danger,
-                          onTap: () async {
-                            await auth.signOut();
-                            if (context.mounted) context.go('/login');
-                          },
-                        ),
-                      ],
+                    Divider(color: sem.border, height: 1),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 12),
+                        children: [
+                          for (final entry in groups.entries) ...[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                              child: Text(
+                                entry.key,
+                                style: TextStyle(
+                                  color: sem.textMuted,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  fontFamily: 'Cairo',
+                                ),
+                              ),
+                            ),
+                            for (final item in entry.value)
+                              _SidebarTile(
+                                item: item,
+                                selected:
+                                    _resolveParentRoute(currentLocation) ==
+                                        item.route,
+                                onTap: () => context.go(item.route),
+                              ),
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    Divider(color: sem.border, height: 1),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        children: [
+                          _SidebarActionTile(
+                            icon: Icons.settings_outlined,
+                            label: 'الإعدادات',
+                            selected: currentLocation == '/settings',
+                            onTap: () => context.go('/settings'),
+                          ),
+                          const SizedBox(height: 4),
+                          _SidebarActionTile(
+                            icon: isDark
+                                ? Icons.light_mode_outlined
+                                : Icons.dark_mode_outlined,
+                            label: isDark ? 'الوضع الفاتح' : 'الوضع الداكن',
+                            onTap: () => themeController
+                                .toggleLightDark(Theme.of(context).brightness),
+                          ),
+                          const SizedBox(height: 4),
+                          _SidebarActionTile(
+                            icon: Icons.logout_rounded,
+                            label: 'تسجيل الخروج',
+                            iconColor: sem.danger,
+                            labelColor: sem.danger,
+                            onTap: () async {
+                              await auth.signOut();
+                              if (context.mounted) context.go('/login');
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          VerticalDivider(width: 1, thickness: 1, color: sem.border),
-          Expanded(child: child),
-        ],
+            VerticalDivider(width: 1, thickness: 1, color: sem.border),
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }
@@ -306,71 +313,73 @@ class AdaptiveShell extends StatelessWidget {
     final idx = _selectedIndex(railItems);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Row(
-        children: [
-          NavigationRail(
-            selectedIndex: idx,
-            onDestinationSelected: (i) => context.go(railItems[i].route),
-            labelType: NavigationRailLabelType.all,
-            leading: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Container(
-                width: 40,
-                height: 40,
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+      backgroundColor: Colors.transparent,
+      body: AmbientBackground(
+        child: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: idx,
+              onDestinationSelected: (i) => context.go(railItems[i].route),
+              labelType: NavigationRailLabelType.all,
+              leading: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child:
+                      Image.asset('assets/app_icon.png', fit: BoxFit.contain),
                 ),
-                child: Image.asset('assets/app_icon.png', fit: BoxFit.contain),
               ),
-            ),
-            trailing: Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: Icon(isDark
-                            ? Icons.light_mode_outlined
-                            : Icons.dark_mode_outlined),
-                        onPressed: () => themeController.toggleLightDark(
-                            Theme.of(context).brightness),
-                        tooltip: isDark ? 'الوضع الفاتح' : 'الوضع الداكن',
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.settings_outlined),
-                        onPressed: () => context.go('/settings'),
-                        tooltip: 'الإعدادات',
-                      ),
-                    ],
+              trailing: Expanded(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: Icon(isDark
+                              ? Icons.light_mode_outlined
+                              : Icons.dark_mode_outlined),
+                          onPressed: () => themeController
+                              .toggleLightDark(Theme.of(context).brightness),
+                          tooltip: isDark ? 'الوضع الفاتح' : 'الوضع الداكن',
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.settings_outlined),
+                          onPressed: () => context.go('/settings'),
+                          tooltip: 'الإعدادات',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
+              destinations: [
+                for (final item in railItems)
+                  NavigationRailDestination(
+                    icon: Icon(item.icon),
+                    selectedIcon: Icon(item.selectedIcon),
+                    label: Text(item.label, maxLines: 1),
+                  ),
+              ],
             ),
-            destinations: [
-              for (final item in railItems)
-                NavigationRailDestination(
-                  icon: Icon(item.icon),
-                  selectedIcon: Icon(item.selectedIcon),
-                  label: Text(item.label, maxLines: 1),
-                ),
-            ],
-          ),
-          VerticalDivider(width: 1, thickness: 1, color: sem.border),
-          Expanded(child: child),
-        ],
+            VerticalDivider(width: 1, thickness: 1, color: sem.border),
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildMobileLayout(
       BuildContext context, List<NavDestinationItem> permitted) {
-    final sem = context.appColors;
     // Build 3 primary tabs + "المزيد" sheet for clean uncluttered mobile navigation
     final primaryTabs = <NavDestinationItem>[
       permitted.firstWhere((e) => e.route == '/main',
@@ -389,35 +398,49 @@ class AdaptiveShell extends StatelessWidget {
       selectedIdx = primaryTabs.length;
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: child,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: sem.border, width: 1)),
-        ),
-        child: NavigationBar(
-          selectedIndex: selectedIdx,
-          onDestinationSelected: (index) {
-            if (index < primaryTabs.length) {
-              context.go(primaryTabs[index].route);
-            } else {
-              _showMoreSheet(context, permitted);
-            }
-          },
-          destinations: [
-            for (final tab in primaryTabs)
-              NavigationDestination(
-                icon: Icon(tab.icon),
-                selectedIcon: Icon(tab.selectedIcon),
-                label: tab.label,
+      // شفاف بالكامل مع extendBody حتى تمتد الخلفية المتدرجة خلف الفوتر
+      // وحول شريط التنقل العائم بدل ظهور شريط لون مسطّح مقطوع.
+      backgroundColor: Colors.transparent,
+      extendBody: true,
+      body: AmbientBackground(child: child),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: GlassSurface(
+          isDark: isDark,
+          radius: 20,
+          withShadow: true,
+          // شفافية أعلى لشريط التنقل حتى تظهر خلفية التطبيق من خلاله.
+          fillOpacity: isDark ? 0.55 : 0.62,
+          child: NavigationBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+            elevation: 0,
+            selectedIndex: selectedIdx,
+            onDestinationSelected: (index) {
+              if (index < primaryTabs.length) {
+                context.go(primaryTabs[index].route);
+              } else {
+                _showMoreSheet(context, permitted);
+              }
+            },
+            destinations: [
+              for (final tab in primaryTabs)
+                NavigationDestination(
+                  icon: Icon(tab.icon),
+                  selectedIcon: Icon(tab.selectedIcon),
+                  label: tab.label,
+                ),
+              const NavigationDestination(
+                icon: Icon(Icons.grid_view_rounded),
+                selectedIcon: Icon(Icons.grid_view_rounded),
+                label: 'المزيد',
               ),
-            const NavigationDestination(
-              icon: Icon(Icons.grid_view_rounded),
-              selectedIcon: Icon(Icons.grid_view_rounded),
-              label: 'المزيد',
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -494,8 +517,8 @@ class AdaptiveShell extends StatelessWidget {
                         ),
                       Divider(color: sem.border),
                       ListTile(
-                        leading: Icon(Icons.settings_outlined,
-                            color: sem.textMuted),
+                        leading:
+                            Icon(Icons.settings_outlined, color: sem.textMuted),
                         title: Text(
                           'الإعدادات',
                           style: TextStyle(

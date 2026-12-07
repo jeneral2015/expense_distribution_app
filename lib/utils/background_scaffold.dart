@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../core/widgets/adaptive_shell.dart';
 import '../core/widgets/ambient_background.dart';
+import '../core/widgets/glass_surface.dart';
 import '../theme/app_colors.dart';
 
 class BackgroundScaffold extends StatelessWidget {
@@ -29,6 +31,11 @@ class BackgroundScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final sem = context.appColors;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    // داخل الـAdaptiveShell ترسم القشرة الخلفية المتدرّجة مرة واحدة للشاشة
+    // كاملة (لتبقى متصلة خلف الهيدر والفوتر والشريط الجانبي)، لذا لا تعيد
+    // الصفحة رسمها هنا ويكون خلفيتها شفافة.
+    final inShell = AdaptiveShellScope.of(context);
 
     Widget? effectiveLeading = leading;
     if (effectiveLeading == null && showBackButton) {
@@ -47,13 +54,26 @@ class BackgroundScaffold extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor:
+          inShell ? Colors.transparent : theme.scaffoldBackgroundColor,
+      // الخلفية المتدرّجة تمتد خلف الهيدر أيضاً، والهيدر نفسه شفاف بحدود
+      // ذهبية فقط، فلا يظهر أي انقطاع في اللون عند حدّ الهيدر.
+      extendBodyBehindAppBar: true,
       appBar: showAppBar
           ? AppBar(
-              backgroundColor: sem.surfaceCard,
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              shadowColor: Colors.transparent,
               foregroundColor: sem.textPrimary,
               elevation: 0,
               scrolledUnderElevation: 0,
+              flexibleSpace: GlassSurface(
+                isDark: isDark,
+                radius: 0,
+                transparent: true,
+                showBorder: false,
+                child: const SizedBox.expand(),
+              ),
               title: title != null
                   ? Text(
                       title!,
@@ -76,18 +96,13 @@ class BackgroundScaffold extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
               ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(1),
-                child: Container(
-                  height: 1,
-                  color: sem.border,
-                ),
-              ),
             )
           : null,
-      body: AmbientBackground(
-        child: SafeArea(child: child),
-      ),
+      body: inShell
+          ? SafeArea(child: child)
+          : AmbientBackground(
+              child: SafeArea(child: child),
+            ),
     );
   }
 }

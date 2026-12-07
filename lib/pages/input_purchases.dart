@@ -6,6 +6,7 @@ import '../utils/logger.dart';
 import '../services/auth_service.dart';
 import '../core/utils/formatters.dart';
 import '../core/utils/snackbar_utils.dart';
+import '../core/widgets/gold_field.dart';
 
 class InputPurchasesPage extends StatefulWidget {
   final DatabaseManager db;
@@ -118,76 +119,95 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
     AppLogger.logInfo('Opening Add Item Dialog');
     _newItemNameController.clear();
     _similarItems = [];
+    
+    // Get screen width for responsive dialog
+    final screenWidth = MediaQuery.of(context).size.width;
+    final dialogWidth = screenWidth < 600 ? screenWidth * 0.9 : 500.0;
+    
     showDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (BuildContext context, StateSetter dialogSetState) {
           return AlertDialog(
-            title: const Text(
+            title: Text(
               'إضافة صنف جديد',
               textDirection: TextDirection.rtl,
-              style: TextStyle(),
+              style: TextStyle(
+                color: Theme.of(context).brightness == Brightness.dark 
+                    ? Colors.white 
+                    : Colors.black,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
             ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: _newItemNameController,
-                    decoration: InputDecoration(
-                      labelText: 'اسم الصنف الجديد',
-                      labelStyle: const TextStyle(
-                        color: Colors.black,
+            content: Container(
+              constraints: BoxConstraints(
+                maxWidth: dialogWidth,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GoldFieldShell(
+                      isDark: Theme.of(context).brightness == Brightness.dark,
+                      child: TextField(
+                        controller: _newItemNameController,
+                        decoration: goldFieldDecoration(
+                          isDark: Theme.of(context).brightness == Brightness.dark,
+                          hasValue: _newItemNameController.text.trim().isNotEmpty,
+                          labelText: 'اسم الصنف الجديد',
+                          labelColor: Theme.of(context).brightness == Brightness.dark 
+                              ? Colors.white 
+                              : Colors.black,
+                          fillColor: Colors.black.withOpacity(0.7),
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                        ),
+                        textDirection: TextDirection.rtl,
+                        onChanged: (query) {
+                          AppLogger.logInfo('Searching for: $query');
+                          _searchSimilarItems(query, dialogSetState);
+                        },
                       ),
-                      filled: true,
-                      fillColor: Colors.black.withOpacity(0.1),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'الأصناف المشابهة:',
+                      style: TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.bold,
                       ),
+                      textDirection: TextDirection.rtl,
                     ),
-                    style: const TextStyle(
-                      color: Colors.black,
-                    ),
-                    textDirection: TextDirection.rtl,
-                    onChanged: (query) {
-                      AppLogger.logInfo('Searching for: $query');
-                      _searchSimilarItems(query, dialogSetState);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'الأصناف المشابهة:',
-                    style: TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textDirection: TextDirection.rtl,
-                  ),
-                  SizedBox(
-                    height: 100,
-                    width: double.maxFinite,
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: _similarItems.length,
-                      itemBuilder: (context, index) {
-                        final item = _similarItems[index];
-                        return ListTile(
-                          title: Text(
-                            item,
-                            style: const TextStyle(
-                              color: Colors.black,
+                    SizedBox(
+                      height: 100,
+                      width: double.maxFinite,
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: _similarItems.length,
+                        itemBuilder: (context, index) {
+                          final item = _similarItems[index];
+                          return ListTile(
+                            title: Text(
+                              item,
+                              style: TextStyle(
+                                color: Theme.of(context).brightness == Brightness.dark 
+                                    ? Colors.white 
+                                    : Colors.black,
+                              ),
+                              textDirection: TextDirection.rtl,
                             ),
-                            textDirection: TextDirection.rtl,
-                          ),
-                          onTap: () {
-                            AppLogger.logInfo('Selected item: $item');
-                            _selectSimilarItem(item);
-                          },
-                        );
-                      },
+                            onTap: () {
+                              AppLogger.logInfo('Selected item: $item');
+                              _selectSimilarItem(item);
+                            },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             actions: [
@@ -477,6 +497,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final isPortrait =
         MediaQuery.of(context).orientation == Orientation.portrait;
     final double buttonWidth = isPortrait
@@ -499,6 +520,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
             final double formWidth = constraints.maxWidth < 650
                 ? constraints.maxWidth * 0.90
                 : 550.0;
+            
             return Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16.0),
@@ -518,80 +540,89 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Expanded(
-                                child: DropdownButtonFormField<String>(
-                                  value: _selectedItemName,
-                                  isExpanded: true,
-                                  alignment: Alignment.centerRight,
-                                  onTap: () => FocusScope.of(context).unfocus(),
-                                  decoration: InputDecoration(
-                                    filled: true,
-                                    fillColor: Colors.black.withOpacity(0.7),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 14),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10),
+                                child: GoldFieldShell(
+                                  isDark: isDark,
+                                  child: DropdownButtonFormField<String>(
+                                    value: _selectedItemName,
+                                    isExpanded: true,
+                                    alignment: Alignment.centerRight,
+                                    onTap: () =>
+                                        FocusScope.of(context).unfocus(),
+                                    decoration: goldFieldDecoration(
+                                      isDark: isDark,
+                                      hasValue: _selectedItemName != null,
+                                      fillColor: Colors.black.withOpacity(0.7),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 14),
                                     ),
-                                  ),
-                                  hint: const Text(
-                                    'اسم الصنف',
-                                    textDirection: TextDirection.rtl,
-                                    textAlign: TextAlign.right,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: Colors.white),
-                                  ),
-                                  items: snapshot.data ?? [],
-                                  onChanged: (value) {
-                                    setState(() {
-                                      _selectedItemName = value;
-                                      // Fetch unit, is_miscellaneous, and is_drink for the selected item
-                                      widget.db.fetchAll(
-                                        'SELECT unit, is_miscellaneous, is_drink FROM expenses WHERE item_name = ?',
-                                        [value],
-                                      ).then((results) {
-                                        setState(() {
-                                          if (results.isNotEmpty) {
-                                            _selectedUnit =
-                                                results[0]['unit'] as String?;
-                                            _isMiscellaneous = (results[0]
-                                                            ['is_miscellaneous']
-                                                        as int? ??
-                                                    0) ==
-                                                1;
-                                            _isDrink = (results[0]['is_drink']
-                                                        as int? ??
-                                                    0) ==
-                                                1;
-                                          } else {
-                                            // For non-existing items (e.g., default items or temp items), reset to defaults
-                                            _selectedUnit = null;
-                                            _isMiscellaneous = false;
-                                            _isDrink = false;
-                                          }
+                                    hint: const Text(
+                                      'اسم الصنف',
+                                      textDirection: TextDirection.rtl,
+                                      textAlign: TextAlign.right,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: Colors.white),
+                                    ),
+                                    items: snapshot.data ?? [],
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _selectedItemName = value;
+                                        // Fetch unit, is_miscellaneous, and is_drink for the selected item
+                                        widget.db.fetchAll(
+                                          'SELECT unit, is_miscellaneous, is_drink FROM expenses WHERE item_name = ?',
+                                          [value],
+                                        ).then((results) {
+                                          setState(() {
+                                            if (results.isNotEmpty) {
+                                              _selectedUnit =
+                                                  results[0]['unit'] as String?;
+                                              _isMiscellaneous =
+                                                  (results[0]['is_miscellaneous']
+                                                              as int? ??
+                                                          0) ==
+                                                      1;
+                                              _isDrink = (results[0]['is_drink']
+                                                          as int? ??
+                                                      0) ==
+                                                  1;
+                                            } else {
+                                              // For non-existing items (e.g., default items or temp items), reset to defaults
+                                              _selectedUnit = null;
+                                              _isMiscellaneous = false;
+                                              _isDrink = false;
+                                            }
+                                          });
                                         });
                                       });
-                                    });
-                                  },
-                                  style: const TextStyle(color: Colors.white),
-                                  dropdownColor: Colors.black.withOpacity(0.7),
-                                  selectedItemBuilder: (BuildContext context) {
-                                    return (snapshot.data ?? [])
-                                        .map((DropdownMenuItem<String> item) =>
-                                            Align(
-                                              alignment: Alignment.centerRight,
-                                              child: Text(
-                                                item.value!,
-                                                overflow: TextOverflow.ellipsis,
-                                                maxLines: 1,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                ),
-                                                textDirection:
-                                                    TextDirection.rtl,
-                                                textAlign: TextAlign.right,
-                                              ),
-                                            ))
-                                        .toList();
-                                  },
+                                    },
+                                    style: const TextStyle(color: Colors.white),
+                                    dropdownColor:
+                                        Colors.black.withOpacity(0.7),
+                                    selectedItemBuilder:
+                                        (BuildContext context) {
+                                      return (snapshot.data ?? [])
+                                          .map(
+                                              (DropdownMenuItem<String> item) =>
+                                                  Align(
+                                                    alignment:
+                                                        Alignment.centerRight,
+                                                    child: Text(
+                                                      item.value!,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      maxLines: 1,
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                      ),
+                                                      textDirection:
+                                                          TextDirection.rtl,
+                                                      textAlign:
+                                                          TextAlign.right,
+                                                    ),
+                                                  ))
+                                          .toList();
+                                    },
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -603,8 +634,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                                     _openAddItemDialog();
                                   },
                                   bgColor: Colors.blue[700]!,
-                                  width:
-                                      constraints.maxWidth < 450 ? 120 : 150,
+                                  width: constraints.maxWidth < 450 ? 120 : 150,
                                   height: 50,
                                 ),
                             ],
@@ -612,98 +642,104 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                         },
                       ),
                       const SizedBox(height: 20),
-                      DropdownButtonFormField<String>(
-                        value: _selectedUnit,
-                        isExpanded: true,
-                        alignment: Alignment.centerRight,
-                        onTap: () => FocusScope.of(context).unfocus(),
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: Colors.black.withOpacity(0.7),
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 14),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                      GoldFieldShell(
+                        isDark: isDark,
+                        child: DropdownButtonFormField<String>(
+                          value: _selectedUnit,
+                          isExpanded: true,
+                          alignment: Alignment.centerRight,
+                          onTap: () => FocusScope.of(context).unfocus(),
+                          decoration: goldFieldDecoration(
+                            isDark: isDark,
+                            hasValue: _selectedUnit != null,
+                            fillColor: Colors.black.withOpacity(0.7),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 14),
                           ),
+                          hint: const Text(
+                            'الوحدة',
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(color: Colors.white),
+                          ),
+                          items: _unitOptions
+                              .map((unit) => DropdownMenuItem<String>(
+                                    value: unit,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      unit,
+                                      textDirection: TextDirection.rtl,
+                                      textAlign: TextAlign.right,
+                                      style:
+                                          const TextStyle(color: Colors.white),
+                                    ),
+                                  ))
+                              .toList(),
+                          onChanged: (value) {
+                            setState(() {
+                              _selectedUnit = value;
+                            });
+                          },
+                          style: const TextStyle(color: Colors.white),
+                          dropdownColor: Colors.black.withOpacity(0.7),
+                          selectedItemBuilder: (BuildContext context) {
+                            return _unitOptions.map((String unit) {
+                              return Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  unit,
+                                  style: const TextStyle(color: Colors.white),
+                                  textDirection: TextDirection.rtl,
+                                  textAlign: TextAlign.right,
+                                ),
+                              );
+                            }).toList();
+                          },
                         ),
-                        hint: const Text(
-                          'الوحدة',
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(color: Colors.white),
-                        ),
-                        items: _unitOptions
-                            .map((unit) => DropdownMenuItem<String>(
-                                  value: unit,
-                                  alignment: Alignment.centerRight,
-                                  child: Text(
-                                    unit,
-                                    textDirection: TextDirection.rtl,
-                                    textAlign: TextAlign.right,
-                                    style: const TextStyle(color: Colors.white),
-                                  ),
-                                ))
-                            .toList(),
-                        onChanged: (value) {
-                          setState(() {
-                            _selectedUnit = value;
-                          });
-                        },
-                        style: const TextStyle(color: Colors.white),
-                        dropdownColor: Colors.black.withOpacity(0.7),
-                        selectedItemBuilder: (BuildContext context) {
-                          return _unitOptions.map((String unit) {
-                            return Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                unit,
-                                style: const TextStyle(color: Colors.white),
-                                textDirection: TextDirection.rtl,
-                                textAlign: TextAlign.right,
-                              ),
-                            );
-                          }).toList();
-                        },
                       ),
                       const SizedBox(height: 20),
-                      TextField(
-                        controller: _quantityController,
-                        decoration: InputDecoration(
-                          labelText: 'الكمية',
-                          labelStyle: const TextStyle(
-                            color: Colors.white,
-                          ),
-                          filled: true,
-                          fillColor: Colors.black.withOpacity(0.7),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                      GoldFieldShell(
+                        isDark: isDark,
+                        child: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _quantityController,
+                          builder: (context, value, _) => TextField(
+                            controller: _quantityController,
+                            decoration: goldFieldDecoration(
+                              isDark: isDark,
+                              hasValue: value.text.trim().isNotEmpty,
+                              labelText: 'الكمية',
+                              labelColor: Colors.white,
+                              fillColor: Colors.black.withOpacity(0.7),
+                            ),
+                            style: const TextStyle(
+                              color: Colors.white,
+                            ),
+                            keyboardType: TextInputType.number,
+                            textDirection: TextDirection.rtl,
                           ),
                         ),
-                        style: const TextStyle(
-                          color: Colors.white,
-                        ),
-                        keyboardType: TextInputType.number,
-                        textDirection: TextDirection.rtl,
                       ),
                       const SizedBox(height: 20),
-                      TextField(
-                        controller: _totalPriceController,
-                        decoration: InputDecoration(
-                          labelText: 'السعر الإجمالي',
-                          labelStyle: const TextStyle(
-                            color: Colors.white,
-                          ),
-                          filled: true,
-                          fillColor: Colors.black.withOpacity(0.7),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                      GoldFieldShell(
+                        isDark: isDark,
+                        child: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _totalPriceController,
+                          builder: (context, value, _) => TextField(
+                            controller: _totalPriceController,
+                            decoration: goldFieldDecoration(
+                              isDark: isDark,
+                              hasValue: value.text.trim().isNotEmpty,
+                              labelText: 'السعر الإجمالي',
+                              labelColor: Colors.white,
+                              fillColor: Colors.black.withOpacity(0.7),
+                            ),
+                            style: const TextStyle(
+                              color: Colors.white,
+                            ),
+                            keyboardType: TextInputType.number,
+                            textDirection: TextDirection.rtl,
                           ),
                         ),
-                        style: const TextStyle(
-                          color: Colors.white,
-                        ),
-                        keyboardType: TextInputType.number,
-                        textDirection: TextDirection.rtl,
                       ),
                       const SizedBox(height: 20),
                       Row(
@@ -717,10 +753,10 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                               });
                             },
                           ),
-                          const Text(
+                          Text(
                             'هل هي نثريات؟',
                             style: TextStyle(
-                              color: Colors.black,
+                              color: isDark ? Colors.white : Colors.black,
                               fontWeight: FontWeight.bold,
                             ),
                             textDirection: TextDirection.rtl,
@@ -734,10 +770,10 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                               });
                             },
                           ),
-                          const Text(
+                          Text(
                             'هل هي مشروبات؟',
                             style: TextStyle(
-                              color: Colors.black,
+                              color: isDark ? Colors.white : Colors.black,
                               fontWeight: FontWeight.bold,
                             ),
                             textDirection: TextDirection.rtl,

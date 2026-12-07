@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../services/auth_service.dart';
+import '../../core/widgets/ambient_background.dart';
 import '../../theme/app_theme.dart';
 
 class LoginPage extends StatefulWidget {
@@ -72,14 +73,7 @@ class _LoginPageState extends State<LoginPage> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [Color(0xFFCCFBF1), Color(0xFFE0E7FF), AppTheme.surface],
-            ),
-          ),
+        body: AmbientBackground(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -187,9 +181,8 @@ class _LoginPageState extends State<LoginPage> {
                                 : const Text('تسجيل الدخول'),
                           ),
                           TextButton(
-                            onPressed: _loading
-                                ? null
-                                : () => context.go('/register'),
+                            onPressed:
+                                _loading ? null : () => context.go('/register'),
                             child: const Text('إنشاء حساب جديد'),
                           ),
                         ],

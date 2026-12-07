@@ -2,12 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../utils/background_scaffold.dart';
-import '../../../../utils/button_utils.dart';
 import '../../../../utils/database.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/snackbar_utils.dart';
 import '../../../../core/widgets/column_visibility_button.dart';
 import '../../../../core/widgets/app_modern_table.dart';
+import '../../../../core/widgets/fintech_components.dart';
+import '../../../../theme/app_colors.dart';
 import '../data/payment_database_service.dart';
 import '../models/member_payment_record.dart';
 import '../models/mess_financial_balance.dart';
@@ -291,23 +292,12 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildTopCardsGrid(),
-                        const SizedBox(height: 16),
                         _buildSearchBarAndActions(),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         _buildMembersDataTable(),
-                        const SizedBox(height: 32),
-                        Center(
-                          child: createButton(
-                            text: 'رجوع للرئيسية',
-                            onPressed: () => context.go('/main'),
-                            bgColor: Colors.red[700]!,
-                            icon: Icons.arrow_back,
-                            iconColor: Colors.white,
-                            width: 220,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
+                        _buildFinancialSummaryCard(context),
+                        const SizedBox(height: 16),
                       ],
                     ),
                   ),
@@ -317,171 +307,169 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
     );
   }
 
-  /// ملخص البطاقات المنفصلة بالأرقام
-  Widget _buildTopCardsGrid() {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 10,
-      alignment: WrapAlignment.center,
-      children: [
-        _buildMetricBox(
-          title: 'إجمالي المرحل غير المسدد',
-          value: _balance.unpaidCarriedOver,
-          color: Colors.deepOrange,
-          icon: Icons.pending_actions_rounded,
-        ),
-        _buildMetricBox(
-          title: 'المتحصلات النقدية (هذا الشهر)',
-          value: _balance.collectedPayments,
-          color: Colors.green,
-          icon: Icons.payments_rounded,
-        ),
-        _buildMetricBox(
-          title: 'استهلاك الشهر الحالي',
-          value: _balance.actualConsumption,
-          color: Colors.indigo,
-          icon: Icons.restaurant_rounded,
-        ),
-        _buildMetricBox(
-          title: 'المخزون المتبقي بالمخزن',
-          value: _balance.remainingInventory,
-          color: Colors.purple,
-          icon: Icons.inventory_2_rounded,
-        ),
-        _buildMetricBox(
+  /// ملخص التوازن المالي المدمج أسفل الجدول بنفس تنسيق الرئيسية
+  Widget _buildFinancialSummaryCard(BuildContext context) {
+    final sem = context.appColors;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1040),
+        child: HeroBalanceCard(
           title: 'صافي النقدية الموجودة',
-          value: _balance.availableCash,
-          color: _balance.availableCash < 0 ? Colors.red : Colors.teal,
-          icon: Icons.account_balance_wallet_rounded,
+          primaryValue: '${_balance.availableCash.toAppString()} ج.م',
+          contributionsValue: '${_balance.totalContributions.toAppString()} ج.م',
+          consumptionValue: '${_balance.actualConsumption.toAppString()} ج.م',
+          remainingValue: '${_balance.remainingInventory.toAppString()} ج.م',
+          carriedOverValue: '${_balance.unpaidCarriedOver.toAppString()} ج.م',
+          subscribersText:
+              'المتحصلات: ${_balance.collectedPayments.toAppString()} ج.م',
+          consumptionAmount: _balance.actualConsumption,
+          remainingAmount: _balance.remainingInventory,
+          cashAmount: _balance.availableCash,
+          carriedOverAmount: _balance.unpaidCarriedOver,
+          trailingBadge: StatusBadge(
+            label: _balance.isBalanced ? 'متوازن' : 'مراجعة',
+            icon: _balance.isBalanced
+                ? Icons.verified_outlined
+                : Icons.info_outline_rounded,
+            color: _balance.isBalanced ? sem.success : sem.warning,
+          ),
         ),
-        _buildMetricBox(
-          title: 'إجمالي المساهمات التأسيسية',
-          value: _balance.totalContributions,
-          color: Colors.blueGrey,
-          icon: Icons.account_balance_rounded,
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildMetricBox({
-    required String title,
-    required double value,
-    required MaterialColor color,
-    required IconData icon,
-  }) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 160),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.shade200, width: 1.5),
-        boxShadow: const [
-          BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+  /// شريط البحث وزر رصيد أول الشهر بنفس تصميم كارت الملخص المالي أسفل الجدول
+  Widget _buildSearchBarAndActions() {
+    const goldColor = Color(0xFFD4AF37);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sem = context.appColors;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1040),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: _heroCardDecoration(isDark, goldColor),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             children: [
-              Icon(icon, size: 16, color: color.shade800),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: color.shade900,
-                    fontFamily: 'Cairo',
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: TextField(
+                  onChanged: (val) => setState(() => _searchQuery = val),
+                  decoration: InputDecoration(
+                    hintText: 'بحث باسم المشترك أو الرتبة...',
+                    hintStyle: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                      color: sem.textMuted,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      size: 20,
+                      color: goldColor,
+                    ),
+                    isDense: true,
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(11)),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: BorderSide(
+                        color: goldColor.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      borderSide: const BorderSide(
+                        color: goldColor,
+                        width: 1.4,
+                      ),
+                    ),
+                    filled: true,
+                    fillColor: isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : Colors.white.withValues(alpha: 0.75),
                   ),
                 ),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.teal[800],
+                      side: BorderSide(color: Colors.teal.shade300),
+                      backgroundColor: isDark
+                          ? Colors.white.withValues(alpha: 0.04)
+                          : Colors.white.withValues(alpha: 0.65),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                    ),
+                    icon: const Icon(Icons.account_balance_wallet_outlined,
+                        size: 18),
+                    label: const Text('رصيد أول الشهر',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                    onPressed: () async {
+                      final newCash =
+                          await PaymentActionDialogs.showOpeningCashDialog(
+                        context: context,
+                        currentOpeningCash: _balance.openingCash,
+                        service: _service,
+                      );
+                      if (newCash != null) {
+                        _applyOpeningCashLocally(newCash);
+                      }
+                    },
+                  ),
+                  IconButton(
+                    tooltip: 'تحديث صامت',
+                    icon: const Icon(Icons.refresh_rounded, color: Colors.blue),
+                    onPressed: () => _loadData(silent: true),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            '${value.toAppString()} ج.م',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: color.shade900,
-              fontFamily: 'Cairo',
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  /// شريط البحث وزر رصيد أول الشهر
-  Widget _buildSearchBarAndActions() {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 300),
-              child: TextField(
-                onChanged: (val) => setState(() => _searchQuery = val),
-                decoration: InputDecoration(
-                  hintText: 'بحث باسم المشترك أو الرتبة...',
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                  filled: true,
-                  fillColor: Colors.grey.shade50,
-                ),
-              ),
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.teal[800],
-                    side: BorderSide(color: Colors.teal.shade300),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  ),
-                  icon: const Icon(Icons.account_balance_wallet_outlined,
-                      size: 18),
-                  label: const Text('رصيد أول الشهر',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
-                  onPressed: () async {
-                    final newCash =
-                        await PaymentActionDialogs.showOpeningCashDialog(
-                      context: context,
-                      currentOpeningCash: _balance.openingCash,
-                      service: _service,
-                    );
-                    if (newCash != null) {
-                      _applyOpeningCashLocally(newCash);
-                    }
-                  },
-                ),
-                IconButton(
-                  tooltip: 'تحديث صامت',
-                  icon: const Icon(Icons.refresh_rounded, color: Colors.blue),
-                  onPressed: () => _loadData(silent: true),
-                ),
+  /// تنسيق موحد لكارت الزجاجي الذهبي (نفس شكل كارت الملخص المالي)
+  BoxDecoration _heroCardDecoration(bool isDark, Color goldColor) {
+    return BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: isDark
+            ? const [
+                Color(0xFF231E18),
+                Color(0xFF172623),
+              ]
+            : const [
+                Color(0xFFFFFFFF),
+                Color(0xFFFFFBEB),
+                Color(0xFFF0FDF4),
               ],
-            ),
-          ],
-        ),
       ),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(
+        color: goldColor.withValues(alpha: isDark ? 0.45 : 0.55),
+        width: 1.3,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: goldColor.withValues(alpha: isDark ? 0.12 : 0.14),
+          blurRadius: 16,
+          offset: const Offset(0, 6),
+        ),
+      ],
     );
   }
 

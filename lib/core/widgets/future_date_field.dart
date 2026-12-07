@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../utils/date_validation_utils.dart';
+import 'gold_field.dart';
 
 /// Read-only date input field with future-date confirmation and persistent warning.
 ///
@@ -48,39 +49,57 @@ class FutureDateField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: controller,
       builder: (context, value, _) {
         final isFuture = isFutureDateText(value.text, now: _currentNow());
+        final InputDecoration baseDecoration = goldFieldDecoration(
+          isDark: isDark,
+          labelText: 'التاريخ',
+          labelColor: Colors.white,
+          fillColor: Colors.black.withValues(alpha: 0.7),
+          suffixIcon: Icon(
+            Icons.calendar_today,
+            color: isFuture ? Colors.amberAccent : kGoldFieldColor,
+            size: 20,
+          ),
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                labelText: 'التاريخ',
-                labelStyle: const TextStyle(color: Colors.white),
-                suffixIcon: Icon(
-                  Icons.calendar_today,
-                  color: isFuture ? Colors.amberAccent : Colors.white70,
-                  size: 20,
-                ),
-                filled: true,
-                fillColor: Colors.black.withValues(alpha: 0.7),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: isFuture
-                      ? const BorderSide(color: Colors.amberAccent, width: 1.5)
-                      : BorderSide.none,
-                ),
+            GoldFieldShell(
+              isDark: isDark,
+              child: TextField(
+                controller: controller,
+                decoration: isFuture
+                    ? baseDecoration.copyWith(
+                        floatingLabelStyle: const TextStyle(
+                          color: Colors.amberAccent,
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.w600,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: const BorderSide(
+                            color: Colors.amberAccent,
+                            width: 1.5,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: const BorderSide(
+                            color: Colors.amberAccent,
+                            width: 1.5,
+                          ),
+                        ),
+                      )
+                    : baseDecoration,
+                style: const TextStyle(color: Colors.white),
+                readOnly: true,
+                onTap: () => _pickDate(context),
               ),
-              style: const TextStyle(color: Colors.white),
-              readOnly: true,
-              onTap: () => _pickDate(context),
             ),
             if (isFuture) ...[
               const SizedBox(height: 8),

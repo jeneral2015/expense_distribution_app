@@ -8,6 +8,7 @@ import '../core/constants/app_ranks.dart';
 import '../core/utils/date_validation_utils.dart';
 import '../core/utils/formatters.dart';
 import '../core/widgets/future_date_field.dart';
+import '../core/widgets/gold_field.dart';
 
 class MealPage extends StatefulWidget {
   final DatabaseManager db;
@@ -79,8 +80,7 @@ class _MealPageState extends State<MealPage> {
       );
       final totalMiscPurchased =
           Formatters.toDouble(miscPurchasesRes?['total']);
-      final totalMealMisc =
-          Formatters.toDouble(mealsMiscRes?['total']);
+      final totalMealMisc = Formatters.toDouble(mealsMiscRes?['total']);
       return (totalMiscPurchased - totalMealMisc).clamp(0.0, double.infinity);
     } catch (e) {
       return 0.0;
@@ -429,35 +429,39 @@ class _MealPageState extends State<MealPage> {
                   const SizedBox(height: 14),
 
                   // Search Bar
-                  TextField(
-                    controller: _itemsSearchController,
-                    style: const TextStyle(
-                        color: Colors.white, fontFamily: 'Cairo'),
-                    decoration: InputDecoration(
-                      hintText: 'بحث عن صنف...',
-                      hintStyle: const TextStyle(
-                          color: Colors.white54, fontFamily: 'Cairo'),
-                      prefixIcon: const Icon(Icons.search, color: Colors.green),
-                      suffixIcon: _itemsSearchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear,
-                                  color: Colors.white70),
-                              onPressed: () {
-                                _itemsSearchController.clear();
-                                setLocalState(() {});
-                              },
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.12),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
+                  GoldFieldShell(
+                    isDark: Theme.of(context).brightness == Brightness.dark,
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _itemsSearchController,
+                      builder: (context, value, _) => TextField(
+                        controller: _itemsSearchController,
+                        style: const TextStyle(
+                            color: Colors.white, fontFamily: 'Cairo'),
+                        decoration: goldFieldDecoration(
+                          isDark:
+                              Theme.of(context).brightness == Brightness.dark,
+                          hasValue: value.text.trim().isNotEmpty,
+                          hintText: 'بحث عن صنف...',
+                          hintColor: Colors.white54,
+                          prefixIcon:
+                              const Icon(Icons.search, color: Colors.green),
+                          suffixIcon: _itemsSearchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear,
+                                      color: Colors.white70),
+                                  onPressed: () {
+                                    _itemsSearchController.clear();
+                                    setLocalState(() {});
+                                  },
+                                )
+                              : null,
+                          fillColor: Colors.white.withValues(alpha: 0.12),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 10),
+                        ),
+                        onChanged: (_) => setLocalState(() {}),
                       ),
                     ),
-                    onChanged: (_) => setLocalState(() {}),
                   ),
                   const SizedBox(height: 12),
 
@@ -504,7 +508,8 @@ class _MealPageState extends State<MealPage> {
                               size: 18, color: Colors.redAccent),
                           label: const Text('إلغاء التحديد',
                               style: TextStyle(
-                                  color: Colors.redAccent, fontFamily: 'Cairo')),
+                                  color: Colors.redAccent,
+                                  fontFamily: 'Cairo')),
                         ),
                       ],
                     ),
@@ -859,45 +864,29 @@ class _MealPageState extends State<MealPage> {
             children: [
               FutureDateField(controller: _dateController),
               const SizedBox(height: 20),
-              DropdownButtonFormField<String>(
-                value: _mealType,
-                alignment: Alignment.centerRight,
-                decoration: InputDecoration(
-                  labelText: 'اختر نوع الوجبة',
-                  labelStyle: const TextStyle(
-                    color: Colors.white,
+              GoldFieldShell(
+                isDark: Theme.of(context).brightness == Brightness.dark,
+                child: DropdownButtonFormField<String>(
+                  value: _mealType,
+                  alignment: Alignment.centerRight,
+                  decoration: goldFieldDecoration(
+                    isDark: Theme.of(context).brightness == Brightness.dark,
+                    hasValue: _mealType != null,
+                    labelText: 'اختر نوع الوجبة',
+                    labelColor: Colors.white,
+                    fillColor: Colors.black.withOpacity(0.7),
                   ),
-                  filled: true,
-                  fillColor: Colors.black.withOpacity(0.7),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                hint: const Text(
-                  'نوع الوجبة',
-                  style: TextStyle(
-                    color: Colors.white,
-                  ),
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.right,
-                ),
-                items: ['فطار', 'غداء', 'عشاء'].map((String value) {
-                  return DropdownMenuItem<String>(
-                    value: value,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      value,
-                      style: const TextStyle(
-                        color: Colors.white,
-                      ),
-                      textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.right,
+                  hint: const Text(
+                    'نوع الوجبة',
+                    style: TextStyle(
+                      color: Colors.white,
                     ),
-                  );
-                }).toList(),
-                selectedItemBuilder: (BuildContext context) {
-                  return ['فطار', 'غداء', 'عشاء'].map((String value) {
-                    return Align(
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.right,
+                  ),
+                  items: ['فطار', 'غداء', 'عشاء'].map((String value) {
+                    return DropdownMenuItem<String>(
+                      value: value,
                       alignment: Alignment.centerRight,
                       child: Text(
                         value,
@@ -908,18 +897,33 @@ class _MealPageState extends State<MealPage> {
                         textAlign: TextAlign.right,
                       ),
                     );
-                  }).toList();
-                },
-                onChanged: (String? newValue) {
-                  setState(() {
-                    _mealType = newValue;
-                  });
-                },
-                style: const TextStyle(
-                  color: Colors.white,
+                  }).toList(),
+                  selectedItemBuilder: (BuildContext context) {
+                    return ['فطار', 'غداء', 'عشاء'].map((String value) {
+                      return Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          value,
+                          style: const TextStyle(
+                            color: Colors.white,
+                          ),
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.right,
+                        ),
+                      );
+                    }).toList();
+                  },
+                  onChanged: (String? newValue) {
+                    setState(() {
+                      _mealType = newValue;
+                    });
+                  },
+                  style: const TextStyle(
+                    color: Colors.white,
+                  ),
+                  dropdownColor: Colors.black.withOpacity(0.7),
+                  isExpanded: true,
                 ),
-                dropdownColor: Colors.black.withOpacity(0.7),
-                isExpanded: true,
               ),
             ],
           ),
@@ -1042,77 +1046,82 @@ class _MealPageState extends State<MealPage> {
           final unitStr = unit.isNotEmpty ? ' $unit' : '';
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 6.0),
-            child: TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                labelText: 'كمية ${e.key}$unitLabel',
-                labelStyle: const TextStyle(
-                  color: Colors.white,
-                ),
-                helperText:
-                    'الكمية المتبقية في المخزن: ${remaining.toAppString()}$unitStr',
-                helperStyle: const TextStyle(
-                  color: Colors.greenAccent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12.5,
-                  fontFamily: 'Cairo',
-                ),
-                suffixText: unit.isNotEmpty ? unit : null,
-                suffixStyle: const TextStyle(
-                  color: Colors.greenAccent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-                filled: true,
-                fillColor: Colors.black.withOpacity(0.7),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+            child: GoldFieldShell(
+              isDark: Theme.of(context).brightness == Brightness.dark,
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (context, value, _) => TextField(
+                  controller: controller,
+                  decoration: goldFieldDecoration(
+                    isDark: Theme.of(context).brightness == Brightness.dark,
+                    hasValue: value.text.trim().isNotEmpty,
+                    labelText: 'كمية ${e.key}$unitLabel',
+                    labelColor: Colors.white,
+                    helperText:
+                        'الكمية المتبقية في المخزن: ${remaining.toAppString()}$unitStr',
+                    helperStyle: const TextStyle(
+                      color: Colors.greenAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5,
+                      fontFamily: 'Cairo',
+                    ),
+                    suffixText: unit.isNotEmpty ? unit : null,
+                    suffixStyle: const TextStyle(
+                      color: Colors.greenAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                    fillColor: Colors.black.withOpacity(0.7),
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                  ),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                 ),
               ),
-              style: const TextStyle(
-                color: Colors.white,
-              ),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
             ),
           );
         }).toList(),
         if (_miscVar)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6.0),
-            child: TextField(
-              controller: _mealQuantities['misc'] ??= TextEditingController(),
-              decoration: InputDecoration(
-                labelText: 'مبلغ المصاريف الأخرى (نثريات)',
-                helperText:
-                    'الرصيد المتاح بالمخزن: ${_availableMisc.toAppString()} ج.م',
-                helperStyle: TextStyle(
-                  color: _availableMisc > 0
-                      ? Colors.greenAccent
-                      : Colors.orangeAccent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-                suffixText: 'ج.م',
-                suffixStyle: const TextStyle(
-                  color: Colors.greenAccent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-                labelStyle: const TextStyle(
-                  color: Colors.white,
-                ),
-                filled: true,
-                fillColor: Colors.black.withOpacity(0.7),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
+            child: GoldFieldShell(
+              isDark: Theme.of(context).brightness == Brightness.dark,
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _mealQuantities['misc'] ??=
+                    TextEditingController(),
+                builder: (context, value, _) => TextField(
+                  controller: _mealQuantities['misc'],
+                  decoration: goldFieldDecoration(
+                    isDark: Theme.of(context).brightness == Brightness.dark,
+                    hasValue: value.text.trim().isNotEmpty,
+                    labelText: 'مبلغ المصاريف الأخرى (نثريات)',
+                    labelColor: Colors.white,
+                    helperText:
+                        'الرصيد المتاح بالمخزن: ${_availableMisc.toAppString()} ج.م',
+                    helperStyle: TextStyle(
+                      color: _availableMisc > 0
+                          ? Colors.greenAccent
+                          : Colors.orangeAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                    suffixText: 'ج.م',
+                    suffixStyle: const TextStyle(
+                      color: Colors.greenAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                    fillColor: Colors.black.withOpacity(0.7),
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                  ),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                 ),
               ),
-              style: const TextStyle(
-                color: Colors.white,
-              ),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
             ),
           ),
         const SizedBox(height: 20),
@@ -1320,8 +1329,8 @@ class _MealPageState extends State<MealPage> {
               padding: const EdgeInsets.all(16.0),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight:
-                      (constraints.maxHeight - 32.0).clamp(0.0, double.infinity),
+                  minHeight: (constraints.maxHeight - 32.0)
+                      .clamp(0.0, double.infinity),
                   minWidth:
                       (constraints.maxWidth - 32.0).clamp(0.0, double.infinity),
                 ),

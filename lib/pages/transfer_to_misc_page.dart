@@ -426,13 +426,15 @@ class _TransferToMiscPageState extends State<TransferToMiscPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            TextButton.icon(
-              onPressed: () => _selectAll(true),
-              icon: const Icon(Icons.select_all,
-                  size: 18, color: Colors.orangeAccent),
-              label: const Text('تحديد الكل',
-                  style: TextStyle(
-                      color: Colors.orangeAccent, fontFamily: 'Cairo')),
+            Flexible(
+              child: TextButton.icon(
+                onPressed: () => _selectAll(true),
+                icon: const Icon(Icons.select_all,
+                    size: 18, color: Colors.orangeAccent),
+                label: const Text('تحديد الكل',
+                    style: TextStyle(
+                        color: Colors.orangeAccent, fontFamily: 'Cairo')),
+              ),
             ),
             Text(
               'تم اختيار: $selectedCount',
@@ -441,13 +443,15 @@ class _TransferToMiscPageState extends State<TransferToMiscPage> {
                   fontWeight: FontWeight.bold,
                   fontFamily: 'Cairo'),
             ),
-            TextButton.icon(
-              onPressed: () => _selectAll(false),
-              icon: const Icon(Icons.clear_all,
-                  size: 18, color: Colors.redAccent),
-              label: const Text('إلغاء التحديد',
-                  style:
-                      TextStyle(color: Colors.redAccent, fontFamily: 'Cairo')),
+            Flexible(
+              child: TextButton.icon(
+                onPressed: () => _selectAll(false),
+                icon: const Icon(Icons.clear_all,
+                    size: 18, color: Colors.redAccent),
+                label: const Text('إلغاء التحديد',
+                    style:
+                        TextStyle(color: Colors.redAccent, fontFamily: 'Cairo')),
+              ),
             ),
           ],
         ),
@@ -517,28 +521,32 @@ class _TransferToMiscPageState extends State<TransferToMiscPage> {
                     ),
                     subtitle: Row(
                       children: [
-                        Text(
-                          'السعر: ${price.toStringAsFixed(2)} ج.م',
-                          style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                              fontFamily: 'Cairo'),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
+                        Flexible(
                           child: Text(
-                            'المتبقي: ${remaining.toStringAsFixed(remaining.truncateToDouble() == remaining ? 0 : 2)} $unit',
+                            'السعر: ${price.toStringAsFixed(2)} ج.م',
                             style: const TextStyle(
-                              color: Color(0xFFFFD54F),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                              fontFamily: 'Cairo',
+                                color: Colors.white70,
+                                fontSize: 12,
+                                fontFamily: 'Cairo'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'المتبقي: ${remaining.toStringAsFixed(remaining.truncateToDouble() == remaining ? 0 : 2)} $unit',
+                              style: const TextStyle(
+                                color: Color(0xFFFFD54F),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                fontFamily: 'Cairo',
+                              ),
                             ),
                           ),
                         ),
@@ -565,27 +573,32 @@ class _TransferToMiscPageState extends State<TransferToMiscPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            createButton(
-              text: 'رجوع',
-              onPressed: widget.navigateToDistributeExpenses,
-              bgColor: Colors.red[700]!,
-              width: 130,
-              height: 46,
+            Flexible(
+              child: createButton(
+                text: 'رجوع',
+                onPressed: widget.navigateToDistributeExpenses,
+                bgColor: Colors.red[700]!,
+                width: 120,
+                height: 46,
+              ),
             ),
-            createButton(
-              text: 'التالي',
-              onPressed: () {
-                if (selectedCount == 0) {
-                  showAppSnackBar(
-                      context, 'يرجى اختيار صنف واحد على الأقل للمتابعة!',
-                      isError: true);
-                  return;
-                }
-                setState(() => _currentStep = 1);
-              },
-              bgColor: Colors.green[700]!,
-              width: 130,
-              height: 46,
+            const SizedBox(width: 10),
+            Flexible(
+              child: createButton(
+                text: 'التالي',
+                onPressed: () {
+                  if (selectedCount == 0) {
+                    showAppSnackBar(
+                        context, 'يرجى اختيار صنف واحد على الأقل للمتابعة!',
+                        isError: true);
+                    return;
+                  }
+                  setState(() => _currentStep = 1);
+                },
+                bgColor: Colors.green[700]!,
+                width: 120,
+                height: 46,
+              ),
             ),
           ],
         ),
@@ -722,22 +735,24 @@ class _TransferToMiscPageState extends State<TransferToMiscPage> {
                             },
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: Colors.green.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.green.shade400),
-                          ),
-                          child: Text(
-                            'التكلفة: ${currentCost.toStringAsFixed(2)} ج.م',
-                            style: const TextStyle(
-                              color: Colors.greenAccent,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              fontFamily: 'Cairo',
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.green.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.green.shade400),
+                            ),
+                            child: Text(
+                              'التكلفة: ${currentCost.toStringAsFixed(2)} ج.م',
+                              style: const TextStyle(
+                                color: Colors.greenAccent,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                fontFamily: 'Cairo',
+                              ),
                             ),
                           ),
                         ),
@@ -781,14 +796,17 @@ class _TransferToMiscPageState extends State<TransferToMiscPage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'إجمالي تكلفة النثريات:',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    fontFamily: 'Cairo'),
+              const Expanded(
+                child: Text(
+                  'إجمالي تكلفة النثريات:',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontFamily: 'Cairo'),
+                ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '${totalTransferCost.toStringAsFixed(2)} ج.م',
                 style: const TextStyle(
@@ -808,23 +826,28 @@ class _TransferToMiscPageState extends State<TransferToMiscPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            createButton(
-              text: 'السابق',
-              onPressed: () => setState(() => _currentStep = 0),
-              bgColor: Colors.grey[700]!,
-              width: 120,
-              height: 46,
+            Flexible(
+              child: createButton(
+                text: 'السابق',
+                onPressed: () => setState(() => _currentStep = 0),
+                bgColor: Colors.grey[700]!,
+                width: 120,
+                height: 46,
+              ),
             ),
-            createButton(
-              text: _saving ? 'جاري النقل...' : 'تأكيد النقل',
-              onPressed: () {
-                if (!_saving) {
-                  _confirmAndExecuteTransfer();
-                }
-              },
-              bgColor: _saving ? Colors.grey : Colors.orange[800]!,
-              width: 150,
-              height: 46,
+            const SizedBox(width: 10),
+            Flexible(
+              child: createButton(
+                text: _saving ? 'جاري النقل...' : 'تأكيد النقل',
+                onPressed: () {
+                  if (!_saving) {
+                    _confirmAndExecuteTransfer();
+                  }
+                },
+                bgColor: _saving ? Colors.grey : Colors.orange[800]!,
+                width: 140,
+                height: 46,
+              ),
             ),
           ],
         ),
