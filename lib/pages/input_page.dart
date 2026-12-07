@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../utils/button_utils.dart';
-import '../utils/database.dart';
+import '../core/widgets/fintech_components.dart';
+import '../theme/app_colors.dart';
 import '../utils/background_scaffold.dart';
+import '../utils/database.dart';
 
 class InputPage extends StatelessWidget {
   final DatabaseManager db;
@@ -26,6 +27,7 @@ class InputPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.appColors;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
@@ -38,44 +40,44 @@ class InputPage extends StatelessWidget {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20.0),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final double buttonWidth = constraints.maxWidth < 600
-                    ? constraints.maxWidth * 0.8
-                    : 280;
-                const double buttonHeight = 52.0;
-                const double spacing = 20.0;
-
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    createButton(
-                      text: '📥 إدخال بيانات المشتركين',
-                      onPressed: () => context.go('/input_subscribers'),
-                      bgColor: Colors.green[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 540),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'اختر نوع البيانات المراد إدخالها',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: sem.textMuted,
+                      fontFamily: 'Cairo',
                     ),
-                    const SizedBox(height: spacing),
-                    createButton(
-                      text: '📊 إدخال المشتروات',
-                      onPressed: () => context.go('/input_purchases'),
-                      bgColor: Colors.green[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
-                    ),
-                    const SizedBox(height: spacing * 2),
-                    createButton(
-                      text: '❌ رجوع',
-                      onPressed: () => _onBack(context),
-                      bgColor: Colors.red[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
-                    ),
-                  ],
-                );
-              },
+                  ),
+                  const SizedBox(height: 16),
+                  HubActionCard(
+                    title: 'إدخال بيانات المشتركين',
+                    subtitle: 'إضافة مشترك جديد أو تعديل الاشتراكات',
+                    icon: Icons.person_add_alt_1_rounded,
+                    color: AppColors.primary,
+                    onTap: () => context.go('/input_subscribers'),
+                  ),
+                  const SizedBox(height: 12),
+                  HubActionCard(
+                    title: 'إدخال المشتروات',
+                    subtitle: 'تسجيل فواتير وأصناف المشتريات الجديدة',
+                    icon: Icons.add_shopping_cart_rounded,
+                    color: AppColors.success,
+                    onTap: () => context.go('/input_purchases'),
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    onPressed: () => _onBack(context),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('رجوع للرئيسية'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

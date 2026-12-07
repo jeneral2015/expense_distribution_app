@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../utils/button_utils.dart';
+import '../core/widgets/fintech_components.dart';
+import '../theme/app_colors.dart';
 import '../utils/background_scaffold.dart';
 import '../utils/database.dart';
-import 'reports_page/unified_meals_report.dart';
 import 'reports_page/unified_drinks_report.dart';
+import 'reports_page/unified_meals_report.dart';
 import 'reports_page/unified_member_consumption_report.dart';
 
 class ManageRecordsPage extends StatefulWidget {
@@ -22,11 +23,6 @@ class ManageRecordsPage extends StatefulWidget {
 }
 
 class _ManageRecordsPageState extends State<ManageRecordsPage> {
-  final TextStyle textStyle = const TextStyle(
-    fontSize: 15,
-    fontFamily: 'Cairo',
-  );
-
   void _pushPage(Widget page) {
     Navigator.push(
       context,
@@ -36,6 +32,7 @@ class _ManageRecordsPageState extends State<ManageRecordsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.appColors;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
@@ -47,92 +44,56 @@ class _ManageRecordsPageState extends State<ManageRecordsPage> {
         onBack: () => context.go('/main'),
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+            padding: const EdgeInsets.all(20.0),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
+              constraints: const BoxConstraints(maxWidth: 560),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildRecordCard(
-                    title: 'سجلات الوجبات',
-                    buttonText: 'إدارة سجلات الوجبات',
-                    icon: Icons.restaurant,
-                    color: Colors.orange[700]!,
-                    onPressed: () => _pushPage(MealsReportPage(db: widget.db)),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildRecordCard(
-                    title: 'سجلات المشروبات',
-                    buttonText: 'إدارة سجلات المشروبات',
-                    icon: Icons.local_cafe,
-                    color: Colors.brown[700]!,
-                    onPressed: () => _pushPage(DrinksReportPage(db: widget.db)),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildRecordCard(
-                    title: 'سجلات استهلاك المشتركين',
-                    buttonText: 'إدارة استهلاك المشتركين',
-                    icon: Icons.person,
-                    color: Colors.teal[700]!,
-                    onPressed: () =>
-                        _pushPage(MemberConsumptionReportPage(db: widget.db)),
-                  ),
-                  const SizedBox(height: 32),
-                  Center(
-                    child: createButton(
-                      text: 'رجوع',
-                      onPressed: () => context.go('/main'),
-                      bgColor: Colors.red[700]!,
-                      textColor: Colors.white,
-                      width: 250,
-                      height: 50,
-                      icon: Icons.arrow_back,
-                      iconColor: Colors.white,
+                  Text(
+                    'مراجعة وتعديل السجلات المسجلة',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: sem.textMuted,
+                      fontFamily: 'Cairo',
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  HubActionCard(
+                    title: 'سجلات الوجبات',
+                    subtitle: 'إدارة ومراجعة سجلات الوجبات الموزعة',
+                    icon: Icons.restaurant_rounded,
+                    color: const Color(0xFFF97316),
+                    onTap: () => _pushPage(MealsReportPage(db: widget.db)),
+                  ),
+                  const SizedBox(height: 12),
+                  HubActionCard(
+                    title: 'سجلات المشروبات',
+                    subtitle: 'إدارة ومراجعة سجلات المشروبات المسجلة',
+                    icon: Icons.local_cafe_rounded,
+                    color: AppColors.info,
+                    onTap: () => _pushPage(DrinksReportPage(db: widget.db)),
+                  ),
+                  const SizedBox(height: 12),
+                  HubActionCard(
+                    title: 'سجلات استهلاك المشتركين',
+                    subtitle: 'مراجعة استهلاك كل مشترك بالتفصيل',
+                    icon: Icons.person_search_rounded,
+                    color: AppColors.success,
+                    onTap: () => _pushPage(
+                        MemberConsumptionReportPage(db: widget.db)),
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    onPressed: () => context.go('/main'),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('رجوع للرئيسية'),
                   ),
                 ],
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRecordCard({
-    required String title,
-    required String buttonText,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onPressed,
-  }) {
-    return Card(
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(18.0),
-        child: Column(
-          children: [
-            Text(
-              title,
-              style: textStyle.copyWith(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 14),
-            createButton(
-              text: buttonText,
-              onPressed: onPressed,
-              bgColor: color,
-              textColor: Colors.white,
-              width: 260,
-              height: 48,
-              icon: icon,
-              iconColor: Colors.white,
-            ),
-          ],
         ),
       ),
     );

@@ -3,15 +3,26 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
+import '../core/widgets/quick_actions_customizer.dart';
 import '../firebase_options.dart';
 import '../services/auth_service.dart';
+import '../services/quick_actions_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/theme_controller.dart';
 import '../utils/background_scaffold.dart';
 import '../utils/database.dart';
 
 class SettingsPage extends StatefulWidget {
   final AuthService auth;
+  final ThemeController? themeController;
+  final QuickActionsService? quickActionsService;
 
-  const SettingsPage({super.key, required this.auth});
+  const SettingsPage({
+    super.key,
+    required this.auth,
+    this.themeController,
+    this.quickActionsService,
+  });
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -163,20 +174,125 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Widget _buildAppearanceCard(BuildContext context, AppSemanticColors sem) {
+    final tc = widget.themeController;
+    final qa = widget.quickActionsService;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.palette_outlined,
+                      color: AppColors.primary, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'المظهر وتخصيص الرئيسية',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: sem.textPrimary,
+                      fontFamily: 'Cairo',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (tc != null) ...[
+              const SizedBox(height: 14),
+              ListenableBuilder(
+                listenable: tc,
+                builder: (context, _) => SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('النظام'),
+                        icon: Icon(Icons.brightness_auto_outlined, size: 18),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('فاتح'),
+                        icon: Icon(Icons.light_mode_outlined, size: 18),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('داكن'),
+                        icon: Icon(Icons.dark_mode_outlined, size: 18),
+                      ),
+                    ],
+                    selected: {tc.mode},
+                    onSelectionChanged: (set) {
+                      if (set.isNotEmpty) tc.setMode(set.first);
+                    },
+                  ),
+                ),
+              ),
+            ],
+            if (qa != null) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => showQuickActionsCustomizer(
+                    context: context,
+                    service: qa,
+                    auth: widget.auth,
+                  ),
+                  icon: const Icon(Icons.tune_rounded, size: 18),
+                  label: const Text('تخصيص المهام السريعة في الرئيسية'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final sem = context.appColors;
+
     if (widget.auth.isSubAccount) {
       return BackgroundScaffold(
         title: 'الإعدادات',
         onBack: () => context.go('/main'),
-        child: const Center(
-          child: Text('عذراً، لا تملك الصلاحية لإدارة الحسابات الفرعية.'),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: ListView(
+              children: [
+                _buildAppearanceCard(context, sem),
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'إدارة الحسابات الفرعية متاحة للحساب الرئيسي فقط.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: sem.textMuted),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }
 
     return BackgroundScaffold(
-      title: 'إدارة الحسابات والصلاحيات',
+      title: 'الإعدادات وإدارة الحسابات',
       onBack: () => context.go('/main'),
       child: Directionality(
         textDirection: TextDirection.rtl,
@@ -185,11 +301,9 @@ class _SettingsPageState extends State<SettingsPage> {
             constraints: const BoxConstraints(maxWidth: 800),
             child: Column(
               children: [
+                _buildAppearanceCard(context, sem),
                 Card(
-                  margin: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                  margin: const EdgeInsets.fromLTRB(24, 8, 24, 8),
                   child: Padding(
                     padding: const EdgeInsets.all(16.0),
                     child: Row(
@@ -197,23 +311,23 @@ class _SettingsPageState extends State<SettingsPage> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1E4C54)
-                                .withValues(alpha: 0.12),
+                            color: AppColors.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(Icons.receipt_long,
-                              color: Color(0xFF1E4C54), size: 28),
+                              color: AppColors.primary, size: 28),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'تجميع بنود الفواتير التلقائي',
                                 style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
+                                    color: sem.textPrimary,
                                     fontFamily: 'Cairo'),
                               ),
                               const SizedBox(height: 4),
@@ -221,20 +335,14 @@ class _SettingsPageState extends State<SettingsPage> {
                                 'تُجمع الأصناف في فاتورة واحدة إذا تم إدخالها خلال: $_invoiceWindowMinutes دقيقة من البند السابق',
                                 style: TextStyle(
                                     fontSize: 13,
-                                    color: Colors.grey.shade700,
+                                    color: sem.textMuted,
                                     fontFamily: 'Cairo'),
                               ),
                             ],
                           ),
                         ),
-                        ElevatedButton.icon(
+                        FilledButton.icon(
                           onPressed: _editInvoiceWindow,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF1E4C54),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
-                          ),
                           icon: const Icon(Icons.edit, size: 18),
                           label: const Text('تعديل المدة',
                               style: TextStyle(fontFamily: 'Cairo')),

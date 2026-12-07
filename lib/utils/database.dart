@@ -1855,6 +1855,101 @@ class DatabaseManager {
     return newInvoiceId;
   }
 
+  /// Re-numbers all active invoices sequentially (#1, #2, ...) ordered by invoice_id ASC.
+  Future<void> resequenceInvoiceNumbers([DatabaseExecutor? executor]) async {
+    final db = executor ?? _database;
+    if (db == null) return;
+    final rows = await db.rawQuery(
+      'SELECT invoice_id, invoice_date FROM purchase_invoices ORDER BY invoice_id ASC',
+    );
+    for (int i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final id = row['invoice_id'] as int;
+      final dateStr = (row['invoice_date']?.toString() ?? '').replaceAll('-', '/');
+      final newNumber = 'فاتورة $dateStr - #${i + 1}';
+      await db.rawUpdate(
+        'UPDATE purchase_invoices SET invoice_number = ? WHERE invoice_id = ?',
+        [newNumber, id],
+      );
+    }
+  }
+
+  /// Merges multiple active invoices into [targetInvoiceId] (or a new invoice if null),
+  /// preserves all items and notes, deletes empty source invoices, and resequences numbers.
+  Future<int?> mergeInvoices({
+    required List<int> sourceInvoiceIds,
+    int? targetInvoiceId,
+    String? mergedNotes,
+  }) async {
+    final db = _database;
+    if (db == null) return null;
+    final uniqueIds = sourceInvoiceIds.toSet().toList()..sort();
+    if (uniqueIds.length < 2) return null;
+
+    int? effectiveTargetId;
+    await db.transaction((txn) async {
+      final placeholders = List.filled(uniqueIds.length, '?').join(',');
+      final existing = await txn.rawQuery(
+        'SELECT invoice_id, invoice_date, notes FROM purchase_invoices WHERE invoice_id IN ($placeholders) ORDER BY invoice_id ASC',
+        uniqueIds,
+      );
+      if (existing.length < 2) return;
+
+      final now = DateTime.now();
+      final nowIso = DateFormat('yyyy-MM-dd HH:mm:ss').format(now);
+      final dateStr = DateFormat('yyyy-MM-dd').format(now);
+
+      if (targetInvoiceId != null && uniqueIds.contains(targetInvoiceId)) {
+        effectiveTargetId = targetInvoiceId;
+      } else {
+        final tempNumber = await generateNextInvoiceNumber(dateStr, txn);
+        effectiveTargetId = await txn.rawInsert('''
+          INSERT INTO purchase_invoices (invoice_number, invoice_date, created_at, updated_at, total_amount, items_count, notes)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        ''', [tempNumber, dateStr, nowIso, nowIso, 0, 0, '']);
+      }
+
+      final collectedNotes = <String>[];
+      for (final row in existing) {
+        final n = (row['notes']?.toString() ?? '').trim();
+        if (n.isNotEmpty && !collectedNotes.contains(n)) {
+          collectedNotes.add(n);
+        }
+      }
+      final finalNotes = (mergedNotes != null && mergedNotes.trim().isNotEmpty)
+          ? mergedNotes.trim()
+          : collectedNotes.join(' | ');
+
+      final otherIds =
+          uniqueIds.where((id) => id != effectiveTargetId).toList();
+      if (otherIds.isNotEmpty) {
+        final otherPlaceholders = List.filled(otherIds.length, '?').join(',');
+        await txn.rawUpdate(
+          'UPDATE purchase_invoice_items SET invoice_id = ? WHERE invoice_id IN ($otherPlaceholders)',
+          [effectiveTargetId, ...otherIds],
+        );
+        await txn.rawDelete(
+          'DELETE FROM purchase_invoices WHERE invoice_id IN ($otherPlaceholders)',
+          otherIds,
+        );
+      }
+
+      if (finalNotes.isNotEmpty) {
+        await txn.rawUpdate(
+          'UPDATE purchase_invoices SET notes = ? WHERE invoice_id = ?',
+          [finalNotes, effectiveTargetId],
+        );
+      }
+
+      await recalculateInvoiceTotals(effectiveTargetId!, txn);
+      await resequenceInvoiceNumbers(txn);
+    });
+
+    if (effectiveTargetId != null) {
+      await touchLocalRevision();
+    }
+    return effectiveTargetId;
+  }
   Future<List<Map<String, dynamic>>> fetchInvoices(
       {bool isArchived = false, int? archiveKeyId}) async {
     final db = _database;

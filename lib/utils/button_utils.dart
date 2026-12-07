@@ -1,45 +1,35 @@
 import 'package:flutter/material.dart';
+import '../core/widgets/tactile_press_wrapper.dart';
 
-/// دالة محسنة لإنشاء زر مخصص بدون مشاكل تجاوز المساحة
+/// Modern Material 3 button helper with tactile press animation,
+/// preserving API compatibility across legacy pages.
 Widget createButton({
   required String text,
   required VoidCallback onPressed,
-  Color bgColor = Colors.green,
+  Color bgColor = const Color(0xFF0F766E),
   Color textColor = Colors.white,
   double width = 200.0,
   double height = 50.0,
-  double elevation = 2.0,
+  double elevation = 0.0,
   Color? shadowColor,
   IconData? icon,
   Color? iconColor,
 }) {
-  shadowColor = shadowColor ?? bgColor;
-
-  return Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(
-      boxShadow: [
-        BoxShadow(
-          color: shadowColor,
-          blurRadius: 10.0,
-          spreadRadius: 2.0,
+  return TactilePressWrapper(
+    child: SizedBox(
+      width: width,
+      height: height,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: bgColor,
+          foregroundColor: textColor,
+          elevation: elevation,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14.0),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
         ),
-      ],
-    ),
-    child: ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        elevation: elevation,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10.0),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 10.0),
-      ),
-      child: SizedBox(
-        width: width - 20, // تعويض مساحة الـ padding
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
@@ -47,19 +37,19 @@ Widget createButton({
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, color: iconColor, size: 20),
-                const SizedBox(width: 6.0),
+                Icon(icon, color: iconColor ?? textColor, size: 20),
+                const SizedBox(width: 8.0),
               ],
-              Flexible(
-                child: Text(
-                  text,
-                  style: const TextStyle(
-                    
-                    fontSize: 16, // حجم خط افتراضي
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              Text(
+                text,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                  fontFamily: 'Cairo',
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
@@ -69,7 +59,7 @@ Widget createButton({
   );
 }
 
-/// دالة لإنشاء زر الهوم
+/// Legacy no-op home button helper kept for backward compatibility.
 Widget createHomeButton({
   required VoidCallback onPressed,
 }) {

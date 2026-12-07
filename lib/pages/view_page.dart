@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../utils/button_utils.dart';
-import '../utils/database.dart';
+import '../core/widgets/fintech_components.dart';
+import '../theme/app_colors.dart';
 import '../utils/background_scaffold.dart';
+import '../utils/database.dart';
 
 class ViewPage extends StatelessWidget {
   final DatabaseManager db;
@@ -18,6 +19,7 @@ class ViewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.appColors;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
@@ -30,77 +32,66 @@ class ViewPage extends StatelessWidget {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20.0),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final double buttonWidth = constraints.maxWidth < 600
-                    ? constraints.maxWidth * 0.8
-                    : 280;
-                const double buttonHeight = 52.0;
-                const double spacing = 18.0;
-
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const Text(
-                      'عرض البيانات',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                        fontFamily: 'Cairo',
-                      ),
-                      textDirection: TextDirection.rtl,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'استعراض السجلات والبيانات المالية',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: sem.textMuted,
+                      fontFamily: 'Cairo',
                     ),
-                    const SizedBox(height: 28),
-                    createButton(
-                      text: 'عرض المتبقيات',
-                      onPressed: () => context.push(
-                        '/show_expenses',
-                        extra: {'isMiscellaneous': false},
-                      ),
-                      bgColor: Colors.green[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
+                  ),
+                  const SizedBox(height: 16),
+                  HubActionCard(
+                    title: 'عرض المتبقيات',
+                    subtitle: 'مراجعة الأرصدة والأصناف المتبقية بالمخزون',
+                    icon: Icons.account_balance_wallet_outlined,
+                    color: AppColors.primary,
+                    onTap: () => context.push(
+                      '/show_expenses',
+                      extra: {'isMiscellaneous': false},
                     ),
-                    const SizedBox(height: spacing),
-                    createButton(
-                      text: 'عرض النثريات',
-                      onPressed: () => context.push(
-                        '/show_expenses',
-                        extra: {'isMiscellaneous': true},
-                      ),
-                      bgColor: Colors.green[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
+                  ),
+                  const SizedBox(height: 12),
+                  HubActionCard(
+                    title: 'عرض النثريات',
+                    subtitle: 'متابعة المصروفات النثرية والتالف',
+                    icon: Icons.inventory_2_outlined,
+                    color: AppColors.warning,
+                    onTap: () => context.push(
+                      '/show_expenses',
+                      extra: {'isMiscellaneous': true},
                     ),
-                    const SizedBox(height: spacing),
-                    createButton(
-                      text: 'عرض بيانات المشتركين',
-                      onPressed: () => context.push('/show_subscribers'),
-                      bgColor: Colors.green[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
-                    ),
-                    const SizedBox(height: spacing),
-                    createButton(
-                      text: 'عرض الفواتير',
-                      onPressed: () => context.push('/show_invoices'),
-                      bgColor: Colors.green[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
-                    ),
-                    const SizedBox(height: spacing * 2),
-                    createButton(
-                      text: 'رجوع',
-                      onPressed: () => navigateToMain(),
-                      bgColor: Colors.red[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
-                    ),
-                  ],
-                );
-              },
+                  ),
+                  const SizedBox(height: 12),
+                  HubActionCard(
+                    title: 'عرض بيانات المشتركين',
+                    subtitle: 'قائمة المشتركين والرتب والاشتراكات',
+                    icon: Icons.groups_outlined,
+                    color: AppColors.success,
+                    onTap: () => context.push('/show_subscribers'),
+                  ),
+                  const SizedBox(height: 12),
+                  HubActionCard(
+                    title: 'عرض الفواتير',
+                    subtitle: 'استعراض فواتير الشراء وتفاصيلها',
+                    icon: Icons.receipt_long_outlined,
+                    color: AppColors.secondary,
+                    onTap: () => context.push('/show_invoices'),
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    onPressed: () => navigateToMain(),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('رجوع للرئيسية'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

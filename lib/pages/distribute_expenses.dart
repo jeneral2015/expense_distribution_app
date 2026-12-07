@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../utils/button_utils.dart';
-import '../utils/database.dart';
+import '../core/widgets/fintech_components.dart';
+import '../theme/app_colors.dart';
 import '../utils/background_scaffold.dart';
+import '../utils/database.dart';
 
 class DistributeExpensesPage extends StatelessWidget {
   final DatabaseManager db;
@@ -18,6 +19,7 @@ class DistributeExpensesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.appColors;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
@@ -30,52 +32,52 @@ class DistributeExpensesPage extends StatelessWidget {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20.0),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final double buttonWidth = constraints.maxWidth < 600
-                    ? constraints.maxWidth * 0.8
-                    : 280;
-                const double buttonHeight = 52.0;
-                const double spacing = 20.0;
-
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    createButton(
-                      text: '☕ المشروبات',
-                      onPressed: () => context.go('/drink'),
-                      bgColor: Colors.green[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'اختر نوع التوزيع المطلوب',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: sem.textMuted,
+                      fontFamily: 'Cairo',
                     ),
-                    const SizedBox(height: spacing),
-                    createButton(
-                      text: '🍽️ الوجبات',
-                      onPressed: () => context.go('/meal'),
-                      bgColor: Colors.green[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
-                    ),
-                    const SizedBox(height: spacing),
-                    createButton(
-                      text: '📦 إضافة نثريات',
-                      onPressed: () => context.go('/add_misc'),
-                      bgColor: Colors.orange[800]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
-                    ),
-                    const SizedBox(height: spacing * 2),
-                    createButton(
-                      text: 'رجوع',
-                      onPressed: () => navigateToMain(),
-                      bgColor: Colors.red[700]!,
-                      width: buttonWidth,
-                      height: buttonHeight,
-                    ),
-                  ],
-                );
-              },
+                  ),
+                  const SizedBox(height: 16),
+                  HubActionCard(
+                    title: 'المشروبات',
+                    subtitle: 'تسجيل وتوزيع تكلفة المشروبات على المشتركين',
+                    icon: Icons.local_cafe_rounded,
+                    color: AppColors.info,
+                    onTap: () => context.go('/drink'),
+                  ),
+                  const SizedBox(height: 12),
+                  HubActionCard(
+                    title: 'الوجبات',
+                    subtitle: 'إعداد الوجبات وتوزيع الأصناف على المشاركين',
+                    icon: Icons.restaurant_rounded,
+                    color: const Color(0xFFF97316),
+                    onTap: () => context.go('/meal'),
+                  ),
+                  const SizedBox(height: 12),
+                  HubActionCard(
+                    title: 'إضافة نثريات',
+                    subtitle: 'تحويل أصناف من المخزون إلى بند النثريات',
+                    icon: Icons.inventory_2_outlined,
+                    color: AppColors.warning,
+                    onTap: () => context.go('/add_misc'),
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    onPressed: () => navigateToMain(),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('رجوع للرئيسية'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

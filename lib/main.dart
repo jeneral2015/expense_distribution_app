@@ -2,6 +2,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
+import 'core/navigation/smooth_page_transitions.dart';
+import 'core/widgets/adaptive_shell.dart';
 import 'firebase_options.dart';
 import 'pages/auth/login_page.dart';
 import 'pages/auth/register_page.dart';
@@ -24,9 +26,10 @@ import 'pages/transfer_to_misc_page.dart';
 import 'pages/view_page.dart';
 import 'pages/invoices/show_invoices.dart';
 import 'services/auth_service.dart';
+import 'services/quick_actions_service.dart';
 import 'services/sync_service.dart';
 import 'theme/app_theme.dart';
-import 'utils/background_scaffold.dart';
+import 'theme/theme_controller.dart';
 import 'utils/database.dart';
 import 'utils/platform_database.dart';
 
@@ -52,7 +55,20 @@ void main() async {
 
   await _bootstrapUserDatabase(auth, db, sync);
 
-  runApp(ExpensesApp(db: db, auth: auth, sync: sync));
+  final themeController = ThemeController(db: db);
+  final quickActionsService = QuickActionsService(db: db);
+  await Future.wait([
+    themeController.load(),
+    quickActionsService.load(),
+  ]);
+
+  runApp(ExpensesApp(
+    db: db,
+    auth: auth,
+    sync: sync,
+    themeController: themeController,
+    quickActionsService: quickActionsService,
+  ));
 }
 
 Future<void> _bootstrapUserDatabase(
@@ -71,11 +87,15 @@ class ExpensesApp extends StatefulWidget {
     required this.db,
     required this.auth,
     required this.sync,
+    required this.themeController,
+    required this.quickActionsService,
   });
 
   final DatabaseManager db;
   final AuthService auth;
   final SyncService sync;
+  final ThemeController themeController;
+  final QuickActionsService quickActionsService;
 
   @override
   State<ExpensesApp> createState() => _ExpensesAppState();
@@ -108,6 +128,10 @@ class _ExpensesAppState extends State<ExpensesApp> {
 
     await widget.db.setUserId(uid);
     await widget.db.initializeDatabase();
+    await Future.wait([
+      widget.themeController.load(),
+      widget.quickActionsService.load(),
+    ]);
 
     // Refresh the UI IMMEDIATELY so the loading circle disappears.
     _router.refresh();
@@ -136,153 +160,232 @@ class _ExpensesAppState extends State<ExpensesApp> {
       routes: [
         GoRoute(
           path: '/login',
-          builder: (context, state) => LoginPage(auth: auth),
+          pageBuilder: (context, state) => buildSmoothTransitionPage(
+            key: state.pageKey,
+            child: LoginPage(auth: auth),
+          ),
         ),
         GoRoute(
           path: '/register',
-          builder: (context, state) => RegisterPage(auth: auth),
-        ),
-        GoRoute(
-          path: '/main',
-          builder: (context, state) =>
-              MainScreen(db: db, auth: auth, sync: widget.sync),
-        ),
-        GoRoute(
-          path: '/input',
-          builder: (context, state) => InputPage(
-            db: db,
-            navigateToMain: () => context.go('/main'),
-            backgroundImagePath: 'assets/3.jpg',
+          pageBuilder: (context, state) => buildSmoothTransitionPage(
+            key: state.pageKey,
+            child: RegisterPage(auth: auth),
           ),
         ),
-        GoRoute(
-          path: '/input_subscribers',
-          builder: (context, state) => InputSubscribersPage(
-            db: db,
-            navigateToInput: () => context.replace('/input'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/input_purchases',
-          builder: (context, state) => InputPurchasesPage(
-            db: db,
-            navigateToInput: () => context.replace('/input'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/view',
-          builder: (context, state) => ViewPage(
-            db: db,
-            navigateToMain: () => context.go('/main'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/show_subscribers',
-          builder: (context, state) => ShowSubscribersPage(
-            db: db,
-            navigateToView: () => context.go('/view'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/show_invoices',
-          builder: (context, state) => ShowInvoicesPage(
-            db: db,
-            navigateToView: () => context.go('/view'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/show_expenses',
-          builder: (context, state) {
-            final extra = state.extra as Map<String, dynamic>? ?? {};
-            final bool isMiscellaneous =
-                extra['isMiscellaneous'] as bool? ?? false;
-            return ShowExpensesPage(
-              db: db,
-              navigateToView: () => context.go('/view'),
-              backgroundImagePath: 'assets/3.jpg',
-              isMiscellaneous: isMiscellaneous,
-            );
-          },
-        ),
-        GoRoute(
-          path: '/distribute_expenses',
-          builder: (context, state) => DistributeExpensesPage(
-            db: db,
-            navigateToMain: () => context.go('/main'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/drink',
-          builder: (context, state) => DrinkPage(
-            db: db,
-            navigateToDistribute_expenses: () =>
-                context.go('/distribute_expenses'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/meal',
-          builder: (context, state) => MealPage(
-            db: db,
-            navigateToDistribute_expenses: () =>
-                context.go('/distribute_expenses'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/add_misc',
-          builder: (context, state) => TransferToMiscPage(
-            db: db,
-            navigateToDistributeExpenses: () =>
-                context.go('/distribute_expenses'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/payments',
-          builder: (context, state) => PaymentsManagementPage(db: db),
-        ),
-        GoRoute(
-          path: '/reports',
-          builder: (context, state) => ReportsPage(
-            db: db,
-            navigateToMain: () => context.go('/main'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/end_month',
-          builder: (context, state) => EndMonthPage(
-            db: db,
-            navigateToMain: () => context.go('/main'),
-            backgroundImagePath: 'assets/3.jpg',
-          ),
-        ),
-        GoRoute(
-          path: '/database',
-          builder: (context, state) => DatabasePage(
-            db: db,
+        ShellRoute(
+          builder: (context, state, child) => AdaptiveShell(
+            currentLocation: state.matchedLocation,
             auth: auth,
-            sync: widget.sync,
-            navigateToMain: () => context.go('/main'),
+            themeController: widget.themeController,
+            child: child,
           ),
-        ),
-        GoRoute(
-          path: '/settings',
-          builder: (context, state) => SettingsPage(auth: auth),
-        ),
-        GoRoute(
-          path: '/manage_records',
-          builder: (context, state) => ManageRecordsPage(
-            db: db,
-            navigateToMain: () => context.go('/main'),
-          ),
+          routes: [
+            GoRoute(
+              path: '/main',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: MainScreen(
+                  db: db,
+                  auth: auth,
+                  sync: widget.sync,
+                  themeController: widget.themeController,
+                  quickActionsService: widget.quickActionsService,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/input',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: InputPage(
+                  db: db,
+                  navigateToMain: () => context.go('/main'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/view',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: ViewPage(
+                  db: db,
+                  navigateToMain: () => context.go('/main'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/distribute_expenses',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: DistributeExpensesPage(
+                  db: db,
+                  navigateToMain: () => context.go('/main'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/payments',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: PaymentsManagementPage(db: db),
+              ),
+            ),
+            GoRoute(
+              path: '/reports',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: ReportsPage(
+                  db: db,
+                  navigateToMain: () => context.go('/main'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/end_month',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: EndMonthPage(
+                  db: db,
+                  navigateToMain: () => context.go('/main'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/database',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: DatabasePage(
+                  db: db,
+                  auth: auth,
+                  sync: widget.sync,
+                  navigateToMain: () => context.go('/main'),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/settings',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: SettingsPage(
+                  auth: auth,
+                  themeController: widget.themeController,
+                  quickActionsService: widget.quickActionsService,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/manage_records',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: ManageRecordsPage(
+                  db: db,
+                  navigateToMain: () => context.go('/main'),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/input_subscribers',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: InputSubscribersPage(
+                  db: db,
+                  navigateToInput: () => context.replace('/input'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/input_purchases',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: InputPurchasesPage(
+                  db: db,
+                  navigateToInput: () => context.replace('/input'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/show_subscribers',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: ShowSubscribersPage(
+                  db: db,
+                  navigateToView: () => context.go('/view'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/show_invoices',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: ShowInvoicesPage(
+                  db: db,
+                  navigateToView: () => context.go('/view'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/show_expenses',
+              pageBuilder: (context, state) {
+                final extra = state.extra as Map<String, dynamic>? ?? {};
+                final bool isMiscellaneous =
+                    extra['isMiscellaneous'] as bool? ?? false;
+                return buildSmoothTransitionPage(
+                  key: state.pageKey,
+                  child: ShowExpensesPage(
+                    db: db,
+                    navigateToView: () => context.go('/view'),
+                    backgroundImagePath: 'assets/3.jpg',
+                    isMiscellaneous: isMiscellaneous,
+                  ),
+                );
+              },
+            ),
+            GoRoute(
+              path: '/drink',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: DrinkPage(
+                  db: db,
+                  navigateToDistribute_expenses: () =>
+                      context.go('/distribute_expenses'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/meal',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: MealPage(
+                  db: db,
+                  navigateToDistribute_expenses: () =>
+                      context.go('/distribute_expenses'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/add_misc',
+              pageBuilder: (context, state) => buildSmoothTransitionPage(
+                key: state.pageKey,
+                child: TransferToMiscPage(
+                  db: db,
+                  navigateToDistributeExpenses: () =>
+                      context.go('/distribute_expenses'),
+                  backgroundImagePath: 'assets/3.jpg',
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -290,14 +393,21 @@ class _ExpensesAppState extends State<ExpensesApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'برنامج توزيع المصاريف',
-      theme: AppTheme.light(),
-      routerConfig: _router,
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox.shrink(),
-      ),
+    return ListenableBuilder(
+      listenable: widget.themeController,
+      builder: (context, _) {
+        return MaterialApp.router(
+          title: 'برنامج توزيع المصاريف',
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: widget.themeController.mode,
+          routerConfig: _router,
+          builder: (context, child) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: child ?? const SizedBox.shrink(),
+          ),
+        );
+      },
     );
   }
 }
@@ -306,20 +416,26 @@ class MainScreen extends StatelessWidget {
   final DatabaseManager db;
   final AuthService auth;
   final SyncService sync;
+  final ThemeController? themeController;
+  final QuickActionsService? quickActionsService;
 
   const MainScreen({
     super.key,
     required this.db,
     required this.auth,
     required this.sync,
+    this.themeController,
+    this.quickActionsService,
   });
 
   @override
   Widget build(BuildContext context) {
-    return BackgroundScaffold(
-      backgroundImagePath: 'assets/3.jpg',
-      showAppBar: false,
-      child: MainPage(db: db, auth: auth, sync: sync),
+    return MainPage(
+      db: db,
+      auth: auth,
+      sync: sync,
+      themeController: themeController,
+      quickActionsService: quickActionsService,
     );
   }
 }

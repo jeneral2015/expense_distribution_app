@@ -636,18 +636,13 @@ class _PaymentsManagementPageState extends State<PaymentsManagementPage> {
                           fontFamily: 'Cairo',
                           fontSize: 13)),
                 if (_visibleColumns['rank'] ?? true)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8EFE9),
-                      borderRadius: BorderRadius.circular(6),
+                  Text(
+                    m.rank,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      fontFamily: 'Cairo',
                     ),
-                    child: Text(m.rank,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                            fontFamily: 'Cairo')),
                   ),
                 if (_visibleColumns['name'] ?? true)
                   Text(m.name,

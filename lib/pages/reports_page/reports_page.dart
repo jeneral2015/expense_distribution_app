@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../utils/button_utils.dart';
+import '../../core/widgets/fintech_components.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/background_scaffold.dart';
 import 'current_reports/current_reports.dart';
 import 'archived_reports/archived_reports.dart';
@@ -19,6 +20,7 @@ class ReportsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.appColors;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
@@ -31,64 +33,58 @@ class ReportsPage extends StatelessWidget {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20.0),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final double buttonWidth = constraints.maxWidth < 600
-                    ? constraints.maxWidth * 0.8
-                    : 280;
-                const double buttonHeight = 52;
-                const double spacing = 24;
-
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: buttonWidth,
-                      height: buttonHeight,
-                      child: createButton(
-                        text: '📅  الشهر الحالي',
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => CurrentReportsPage(db: db),
-                            ),
-                          );
-                        },
-                        bgColor: Colors.green[700]!,
-                      ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'استعراض وتصدير التقارير المالية',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: sem.textMuted,
+                      fontFamily: 'Cairo',
                     ),
-                    const SizedBox(height: spacing),
-                    SizedBox(
-                      width: buttonWidth,
-                      height: buttonHeight,
-                      child: createButton(
-                        text: '🗓️  الأشهر السابقة',
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => ArchivedReportsPage(db: db),
-                            ),
-                          );
-                        },
-                        bgColor: Colors.blue[700]!,
-                      ),
-                    ),
-                    const SizedBox(height: spacing * 2),
-                    SizedBox(
-                      width: buttonWidth,
-                      height: buttonHeight,
-                      child: createButton(
-                        text: 'رجوع',
-                        onPressed: () => context.go('/main'),
-                        bgColor: Colors.red[700]!,
-                      ),
-                    ),
-                  ],
-                );
-              },
+                  ),
+                  const SizedBox(height: 16),
+                  HubActionCard(
+                    title: 'الشهر الحالي',
+                    subtitle: 'تقارير الاستهلاك والوجبات والمشروبات للشهر الجاري',
+                    icon: Icons.calendar_today_rounded,
+                    color: AppColors.primary,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => CurrentReportsPage(db: db),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  HubActionCard(
+                    title: 'الأشهر السابقة (الأرشيف)',
+                    subtitle: 'مراجعة وتصدير تقارير الأشهر المغلقة السابقة',
+                    icon: Icons.archive_outlined,
+                    color: AppColors.secondary,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ArchivedReportsPage(db: db),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    onPressed: () => context.go('/main'),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('رجوع للرئيسية'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

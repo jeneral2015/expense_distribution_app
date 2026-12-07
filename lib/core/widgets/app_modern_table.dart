@@ -118,7 +118,7 @@ class AppModernTable extends StatefulWidget {
   final double? maxHeight;
   final double? minBodyHeight;
   final double borderRadius;
-  final Color headerColor;
+  final Color? headerColor;
   final Color? cardBackgroundColor;
   final Widget? emptyWidget;
   final EdgeInsetsGeometry margin;
@@ -132,8 +132,8 @@ class AppModernTable extends StatefulWidget {
     this.maxHeight = 460.0,
     this.minBodyHeight,
     this.borderRadius = 16.0,
-    this.headerColor = AppColors.headerDarkTeal,
-    this.cardBackgroundColor = Colors.white,
+    this.headerColor,
+    this.cardBackgroundColor,
     this.emptyWidget,
     this.margin = const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
     this.showBorder = true,
@@ -218,24 +218,27 @@ class _AppModernTableState extends State<AppModernTable> {
   // -------------------------------------------------------------------------
   // Row color
   // -------------------------------------------------------------------------
-  Color _getRowColor(int index, AppTableRow row) {
-    if (row.isSelectedForEdit) return const Color(0xFFFFF9C4);
-    if (row.isSelectedForDeletion) return const Color(0xFFFFEBEE);
+  Color _getRowColor(
+      BuildContext context, int index, AppTableRow row, AppSemanticColors sem) {
+    if (row.isSelectedForEdit) return sem.editHighlightBg;
+    if (row.isSelectedForDeletion) return sem.deleteHighlightBg;
     if (row.customBackgroundColor != null) return row.customBackgroundColor!;
-    return index.isEven ? Colors.white : const Color(0xFFF7FAF9);
+    return index.isEven ? sem.surfaceCard : sem.tableStripeBg;
   }
 
   // -------------------------------------------------------------------------
   // Builders
   // -------------------------------------------------------------------------
 
-  Widget _buildStickyHeader(List<double> widths, double screenWidth) {
+  Widget _buildStickyHeader(
+      BuildContext context, List<double> widths, double screenWidth) {
     final cellPad = _Breakpoints.colPadding(screenWidth);
     final fontSize = 13.0 * _Breakpoints.fontScale(screenWidth);
+    final sem = context.appColors;
 
     return Container(
       decoration: BoxDecoration(
-        color: widget.headerColor,
+        color: widget.headerColor ?? sem.tableHeaderBg,
         border: const Border(
           bottom: BorderSide(color: Color(0x20000000), width: 1.5),
         ),
@@ -280,8 +283,9 @@ class _AppModernTableState extends State<AppModernTable> {
     );
   }
 
-  Widget _buildTableBody(
-      List<double> widths, double? maxHeight, double screenWidth) {
+  Widget _buildTableBody(BuildContext context, List<double> widths,
+      double? maxHeight, double screenWidth) {
+    final sem = context.appColors;
     if (widget.rows.isEmpty) {
       final double defaultEmptyHeight = widget.minBodyHeight ?? 140.0;
       final double emptyHeight =
@@ -291,20 +295,21 @@ class _AppModernTableState extends State<AppModernTable> {
       return Container(
         height: emptyHeight,
         alignment: Alignment.center,
-        color: Colors.white,
+        color: sem.surfaceCard,
         child: widget.emptyWidget ??
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.inbox_outlined, color: Colors.grey, size: 28),
-                  SizedBox(width: 8),
+                  Icon(Icons.inbox_outlined, color: sem.textMuted, size: 28),
+                  const SizedBox(width: 8),
                   Flexible(
                     child: Text(
                       'لا توجد بيانات لعرضها',
                       overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: sem.textMuted),
                     ),
                   ),
                 ],
@@ -321,18 +326,18 @@ class _AppModernTableState extends State<AppModernTable> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: List.generate(widget.rows.length, (index) {
         final row = widget.rows[index];
-        final rowColor = _getRowColor(index, row);
+        final rowColor = _getRowColor(context, index, row, sem);
 
         return Material(
           color: rowColor,
           child: InkWell(
             onTap: row.onTap,
-            hoverColor: const Color(0xFF1E4C54).withOpacity(0.06),
-            splashColor: const Color(0xFF1E4C54).withOpacity(0.12),
+            hoverColor: AppColors.primary.withValues(alpha: 0.06),
+            splashColor: AppColors.primary.withValues(alpha: 0.12),
             child: Container(
               decoration: BoxDecoration(
                 border: Border(
-                  bottom: BorderSide(color: Colors.grey.shade200, width: 1.0),
+                  bottom: BorderSide(color: sem.border, width: 1.0),
                 ),
               ),
               child: Row(
@@ -356,17 +361,19 @@ class _AppModernTableState extends State<AppModernTable> {
 
                   return SizedBox(
                     width: w,
-                    child: Container(
-                      padding: cellPad,
-                      // All cells center their content.
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        border: Border(
-                          left: BorderSide(color: Colors.grey.shade100, width: 0.8),
+                      child: Container(
+                        padding: cellPad,
+                        // All cells center their content.
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            left: BorderSide(
+                                color: sem.border.withValues(alpha: 0.6),
+                                width: 0.8),
+                          ),
                         ),
+                        child: cellWidget,
                       ),
-                      child: cellWidget,
-                    ),
                   );
                 }),
               ),
@@ -397,11 +404,12 @@ class _AppModernTableState extends State<AppModernTable> {
     return rowsColumn;
   }
 
-  Widget _buildFooter() {
+  Widget _buildFooter(BuildContext context) {
+    final sem = context.appColors;
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFE8EFE9),
-        border: Border(top: BorderSide(color: Colors.grey.shade300, width: 1.5)),
+        color: sem.surfaceSubtle,
+        border: Border(top: BorderSide(color: sem.border, width: 1.5)),
       ),
       child: widget.footer!,
     );
@@ -450,16 +458,17 @@ class _AppModernTableState extends State<AppModernTable> {
                 : (available > 0 ? available : 0.0);
           }
 
+          final sem = context.appColors;
           return Align(
             alignment: Alignment.center,
             child: Container(
               width: containerWidth,
               margin: widget.margin,
               decoration: BoxDecoration(
-                color: widget.cardBackgroundColor,
+                color: widget.cardBackgroundColor ?? sem.surfaceCard,
                 borderRadius: BorderRadius.circular(widget.borderRadius),
                 border: widget.showBorder
-                    ? Border.all(color: Colors.grey.shade300, width: 1.2)
+                    ? Border.all(color: sem.border, width: 1.2)
                     : null,
                 boxShadow: const [
                   BoxShadow(
@@ -485,10 +494,10 @@ class _AppModernTableState extends State<AppModernTable> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildStickyHeader(widths, screenWidth),
-                        _buildTableBody(
-                            widths, effectiveBodyMaxHeight, screenWidth),
-                        if (widget.footer != null) _buildFooter(),
+                        _buildStickyHeader(context, widths, screenWidth),
+                        _buildTableBody(context, widths,
+                            effectiveBodyMaxHeight, screenWidth),
+                        if (widget.footer != null) _buildFooter(context),
                       ],
                     ),
                   ),
