@@ -119,120 +119,126 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
     AppLogger.logInfo('Opening Add Item Dialog');
     _newItemNameController.clear();
     _similarItems = [];
-    
+
     // Get screen width for responsive dialog
     final screenWidth = MediaQuery.of(context).size.width;
     final dialogWidth = screenWidth < 600 ? screenWidth * 0.9 : 500.0;
-    
+
     showDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (BuildContext context, StateSetter dialogSetState) {
-          return AlertDialog(
-            title: Text(
-              'إضافة صنف جديد',
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                color: Theme.of(context).brightness == Brightness.dark 
-                    ? Colors.white 
-                    : Colors.black,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-            content: Container(
-              constraints: BoxConstraints(
-                maxWidth: dialogWidth,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    GoldFieldShell(
-                      isDark: Theme.of(context).brightness == Brightness.dark,
-                      child: TextField(
-                        controller: _newItemNameController,
-                        decoration: goldFieldDecoration(
-                          isDark: Theme.of(context).brightness == Brightness.dark,
-                          hasValue: _newItemNameController.text.trim().isNotEmpty,
-                          labelText: 'اسم الصنف الجديد',
-                          labelColor: Theme.of(context).brightness == Brightness.dark 
-                              ? Colors.white 
-                              : Colors.black,
-                          fillColor: Colors.black.withOpacity(0.7),
-                        ),
-                        style: const TextStyle(
-                          color: Colors.white,
-                        ),
-                        textDirection: TextDirection.rtl,
-                        onChanged: (query) {
-                          AppLogger.logInfo('Searching for: $query');
-                          _searchSimilarItems(query, dialogSetState);
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'الأصناف المشابهة:',
-                      style: TextStyle(
-                        color: Colors.red,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textDirection: TextDirection.rtl,
-                    ),
-                    SizedBox(
-                      height: 100,
-                      width: double.maxFinite,
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: _similarItems.length,
-                        itemBuilder: (context, index) {
-                          final item = _similarItems[index];
-                          return ListTile(
-                            title: Text(
-                              item,
-                              style: TextStyle(
-                                color: Theme.of(context).brightness == Brightness.dark 
-                                    ? Colors.white 
-                                    : Colors.black,
-                              ),
-                              textDirection: TextDirection.rtl,
-                            ),
-                            onTap: () {
-                              AppLogger.logInfo('Selected item: $item');
-                              _selectSimilarItem(item);
-                            },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+          return SafeArea(
+            child: AlertDialog(
+              title: Text(
+                'إضافة صنف جديد',
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Colors.black,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
                 ),
               ),
+              content: Container(
+                constraints: BoxConstraints(
+                  maxWidth: dialogWidth,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GoldFieldShell(
+                        isDark: Theme.of(context).brightness == Brightness.dark,
+                        child: TextField(
+                          controller: _newItemNameController,
+                          decoration: goldFieldDecoration(
+                            isDark:
+                                Theme.of(context).brightness == Brightness.dark,
+                            hasValue:
+                                _newItemNameController.text.trim().isNotEmpty,
+                            labelText: 'اسم الصنف الجديد',
+                            labelColor:
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.white
+                                    : Colors.black,
+                            fillColor: Colors.black.withOpacity(0.7),
+                          ),
+                          style: const TextStyle(
+                            color: Colors.white,
+                          ),
+                          textDirection: TextDirection.rtl,
+                          onChanged: (query) {
+                            AppLogger.logInfo('Searching for: $query');
+                            _searchSimilarItems(query, dialogSetState);
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'الأصناف المشابهة:',
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textDirection: TextDirection.rtl,
+                      ),
+                      SizedBox(
+                        height: 100,
+                        width: double.maxFinite,
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: _similarItems.length,
+                          itemBuilder: (context, index) {
+                            final item = _similarItems[index];
+                            return ListTile(
+                              title: Text(
+                                item,
+                                style: TextStyle(
+                                  color: Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Colors.white
+                                      : Colors.black,
+                                ),
+                                textDirection: TextDirection.rtl,
+                              ),
+                              onTap: () {
+                                AppLogger.logInfo('Selected item: $item');
+                                _selectSimilarItem(item);
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                createButton(
+                  text: 'إضافة',
+                  onPressed: () {
+                    AppLogger.logInfo('Add button pressed');
+                    _addNewItem(dialogContext);
+                  },
+                  bgColor: Colors.green[700]!,
+                  width: 100,
+                  height: 40,
+                ),
+                createButton(
+                  text: 'إلغاء',
+                  onPressed: () {
+                    AppLogger.logInfo('Cancel button pressed');
+                    Navigator.of(dialogContext).pop();
+                  },
+                  bgColor: Colors.red[700]!,
+                  width: 100,
+                  height: 40,
+                ),
+              ],
+              actionsAlignment: MainAxisAlignment.center,
             ),
-            actions: [
-              createButton(
-                text: 'إضافة',
-                onPressed: () {
-                  AppLogger.logInfo('Add button pressed');
-                  _addNewItem();
-                },
-                bgColor: Colors.green[700]!,
-                width: 100,
-                height: 40,
-              ),
-              createButton(
-                text: 'إلغاء',
-                onPressed: () {
-                  AppLogger.logInfo('Cancel button pressed');
-                  Navigator.of(dialogContext).pop();
-                },
-                bgColor: Colors.red[700]!,
-                width: 100,
-                height: 40,
-              ),
-            ],
-            actionsAlignment: MainAxisAlignment.center,
           );
         },
       ),
@@ -242,18 +248,18 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
     });
   }
 
-  void _addNewItem() {
+  void _addNewItem(BuildContext context) {
     final newItem = _newItemNameController.text.trim();
     AppLogger.logInfo('Attempting to add new item: $newItem');
     if (newItem.isEmpty) {
       AppLogger.logInfo('Item name is empty');
-      _showSnackBar('يرجى إدخال اسم الصنف!');
+      _showThemedSnackBar(context, 'يرجى إدخال اسم الصنف!', isError: true);
       return;
     }
 
     if (_tempItems.contains(newItem) || _similarItems.contains(newItem)) {
       AppLogger.logInfo('Item already exists in temp or database');
-      _showSnackBar('هذا الصنف موجود بالفعل!');
+      _showThemedSnackBar(context, 'هذا الصنف موجود بالفعل!', isError: true);
       return;
     }
 
@@ -265,8 +271,36 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
     AppLogger.logInfo('Item "$newItem" added to temp list: $_tempItems');
     _newItemNameController.clear();
     _similarItems = [];
+
+    // إظباط الـ SnackBar قبل إغلاق الـ Dialog
+    _showThemedSnackBar(context, 'تم إضافة الصنف بنجاح!');
+
     Navigator.of(context).pop();
-    _showSnackBar('تم إضافة الصنف بنجاح!');
+  }
+
+  void _showThemedSnackBar(BuildContext context, String message,
+      {bool isError = false}) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          textDirection: TextDirection.rtl,
+          style: const TextStyle(
+            fontFamily: 'Cairo',
+            fontSize: 14,
+            color: Colors.white,
+          ),
+        ),
+        backgroundColor: isError ? Colors.red[800] : const Color(0xFF1E4C54),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
 
   Future<void> _saveExpense() async {
@@ -520,7 +554,7 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
             final double formWidth = constraints.maxWidth < 650
                 ? constraints.maxWidth * 0.90
                 : 550.0;
-            
+
             return Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16.0),
@@ -598,6 +632,9 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                                     style: const TextStyle(color: Colors.white),
                                     dropdownColor:
                                         Colors.black.withOpacity(0.7),
+                                    menuMaxHeight:
+                                        MediaQuery.of(context).size.height *
+                                            0.6,
                                     selectedItemBuilder:
                                         (BuildContext context) {
                                       return (snapshot.data ?? [])
@@ -682,6 +719,8 @@ class _InputPurchasesPageState extends State<InputPurchasesPage> {
                           },
                           style: const TextStyle(color: Colors.white),
                           dropdownColor: Colors.black.withOpacity(0.7),
+                          menuMaxHeight:
+                              MediaQuery.of(context).size.height * 0.3,
                           selectedItemBuilder: (BuildContext context) {
                             return _unitOptions.map((String unit) {
                               return Align(
